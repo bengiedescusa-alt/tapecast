@@ -103,10 +103,17 @@ async function run(args, { timeoutMs = 6 * 60 * 60 * 1000, onTime } = {}) {
     }
     let stderr = '';
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    // Progress comes as lines; a chunk can hold several reports or end halfway through a line, so every whole line is read.
+    let pending = '';
+    const progress = (line) => {
+      const match = /^out_time_(?:us|ms)=(\d+)\s*$/.exec(line);
+      if (match) onTime(Number(match[1]) / 1e6);
+    };
     child.stdout.on('data', (data) => {
       if (!onTime) return;
-      const match = /out_time_(?:us|ms)=(\d+)/.exec(String(data));
-      if (match) onTime(Number(match[1]) / 1e6);
+      const lines = (pending + data).split('\n');
+      pending = lines.pop();
+      lines.forEach(progress);
     });
     child.stderr.on('data', (data) => {
       stderr += data;
@@ -114,6 +121,7 @@ async function run(args, { timeoutMs = 6 * 60 * 60 * 1000, onTime } = {}) {
     });
     child.on('error', reject);
     child.on('close', (code) => {
+      if (onTime && pending) progress(pending);
       clearTimeout(timer);
       running.delete(child);
       if (noted.delete(child.pid)) writeLedger();

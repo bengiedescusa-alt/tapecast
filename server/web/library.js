@@ -5,6 +5,7 @@ import { showActivityLink } from './activity.js';
 import { $, api, clock, count, day, el, requireSignIn, setState } from './common.js';
 import { setUpFolders } from './folders.js';
 import { setUpSelection } from './selection.js';
+import { setUpGettingStarted } from './start.js';
 import { setUpUpload } from './upload.js';
 
 const user = await requireSignIn();
@@ -49,6 +50,7 @@ const page = {
 const folders = setUpFolders(page);
 const selection = setUpSelection(page, folders);
 setUpUpload(page);
+setUpGettingStarted(user);
 
 // ------------------------------------------------------------------- cards ---
 
@@ -84,7 +86,7 @@ function showEmpty() {
   let heading = team ? 'Nothing in the team library yet' : 'No videos yet';
   let text = team
     ? 'A video shows up here when the person who recorded it turns on "Show in team library" in its Share dialog. Settings has a switch to list all your new videos.'
-    : 'Record with the Tapecast extension, or upload a video file from your computer, and your videos appear here, each with a link you can share.';
+    : 'Record with the extension, or upload a video file from your computer, and your videos appear here, each with a link you can share.';
   // A search made while a folder is chosen looks in that folder only, and says so.
   const inFolder = !team && !!state.folder;
   if (state.query && inFolder) {
@@ -99,7 +101,6 @@ function showEmpty() {
   }
   $('empty-heading').textContent = heading;
   $('empty-text').textContent = text;
-  $('empty-action').hidden = team || !!state.query || !!state.folder;
   $('empty-search-all').hidden = !(state.query && inFolder);
 }
 

@@ -2,6 +2,8 @@ import {
   DEFAULT_BUBBLE, DEFAULT_CAMERA, canFloat, elapsedMs, formatClock, isActive, isRestrictedUrl, loadBubble, loadCamera,
   loadSettings, loadTools, saveBubble, saveCamera, saveSettings, saveTools, send,
 } from '../lib/common.js';
+import { connectTo, findLocalServer, shortAddress } from '../lib/server.js';
+import { desktopBubbleCheck } from '../recorder/desktop.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('idle');
@@ -15,6 +17,7 @@ let lookOpener = null; // the button that opened the options, which gets the key
 let session = null;
 let tab = null;
 let permissions = { camera: 'prompt', microphone: 'prompt' };
+let bubbleCheck = null; // whether the server on this computer can float the camera over other apps: { available, reason }
 
 function showError(message) {
   $('error').hidden = !message;
@@ -62,14 +65,20 @@ function missingPermissions(current) {
 
 const FLOAT_UNSUPPORTED = 'This browser cannot show a window over other apps (Chrome 116 or newer can, unless a policy turns it off), so the camera and controls stay in browser tabs.';
 
+/** How the camera and controls float when the whole screen is shared, in a sentence. */
+function floatingHint(what) {
+  if (!settings.floatOverApps) return `The ${what} stay in browser tabs; floating is under Options.`;
+  if (bubbleCheck?.available) return what === 'controls' ? 'Share your whole screen and the controls float over every app.' : 'Share your whole screen and your camera floats over every app in a round bubble.';
+  if (settings.floatWindow && !canFloat()) return `This browser cannot float the ${what} over other apps, so they stay in tabs.`;
+  if (settings.floatWindow) return `Sharing the whole screen floats the ${what} over other apps after a click in the recorder tab.`;
+  const square = canFloat() ? 'Options has a square window instead.' : '';
+  return [`The ${what} stay in browser tabs.`, bubbleCheck?.reason, square].filter(Boolean).join(' ');
+}
+
 /** Where the camera, the controls, the on-page tools and the notes window will be seen, for the chosen source. */
 function toolsHint(current, restrictedPage) {
   if (current.mode === 'cam' || current.source !== 'desktop') return '';
-  const what = current.mode === 'screen+cam' ? 'camera and controls' : 'controls';
-  let floating = `The ${what} stay in browser tabs; floating is under Options.`;
-  if (!canFloat()) floating = `This browser cannot float the ${what} over other apps, so they stay in tabs.`;
-  else if (settings.floatOverApps && current.mode === 'screen') floating = 'The controls will float over other apps after one click in the recorder tab.';
-  else if (settings.floatOverApps) floating = 'Sharing the whole screen floats the camera and controls over other apps after a click in the recorder tab.';
+  const floating = floatingHint(current.mode === 'screen+cam' ? 'camera and controls' : 'controls');
   const tools = restrictedPage ? 'This page cannot show drawing, blur or click highlights.' : 'Drawing, blur and click highlights need a web page.';
   return `${floating} ${tools} Speaker notes are in the video if on screen.`;
 }
@@ -84,7 +93,7 @@ function renderForm() {
 
   const missing = missingPermissions(current);
   $('setup').hidden = missing.length === 0;
-  $('setup-text').textContent = `Tapecast needs access to your ${missing.join(' and ')} first.`;
+  $('setup-text').textContent = `Recording needs access to your ${missing.join(' and ')} first.`;
 
   // The tools draw on the recorded page, so camera-only recordings have none.
   $('clicks-field').hidden = !usesScreen;
@@ -120,7 +129,7 @@ function renderActive() {
   $('float-active').hidden = !reopen;
   $('float-active').textContent = `Float ${session.mode === 'screen+cam' && !cameraOnPages ? 'camera' : 'controls'} over other apps`;
   const hints = [];
-  if (desktop && !canFloat()) hints.push(FLOAT_UNSUPPORTED);
+  if (desktop && settings.floatWindow && !canFloat() && !session.desktop) hints.push(FLOAT_UNSUPPORTED);
   if (cameraOnPages) hints.push('You are sharing one tab or window, so the camera stays on your Chrome tabs. It is not in a recording of another app’s window.');
   if (reopen) hints.push('Chrome needs one click in the recorder tab, which opens next.');
   $('float-active-hint').hidden = hints.length === 0;
@@ -134,17 +143,18 @@ function renderLook() {
   look.elements.shape.value = cameraPrefs.shape;
   look.elements.size.value = bubblePrefs.size;
   $('mirror').checked = cameraPrefs.mirror;
-  $('float-over-apps').checked = canFloat() && settings.floatOverApps;
-  $('float-over-apps').disabled = !canFloat();
-  $('float-hint').textContent = canFloat()
-    ? 'For one tab or window the camera stays on the page and only the controls float. Chrome needs one click in the recorder tab first.'
+  $('float-over-apps').checked = settings.floatOverApps;
+  $('float-window').checked = canFloat() && settings.floatWindow;
+  $('float-window').disabled = !canFloat() || !settings.floatOverApps;
+  $('float-window-hint').textContent = canFloat()
+    ? 'It needs one click in the recorder tab each time.'
     : FLOAT_UNSUPPORTED;
   // Whether to float is settled when a recording starts; the popup's float button serves the one running.
   $('float-field').hidden = isActive(session);
-  $('float-hint').hidden = isActive(session);
-  // Chrome lets only the user resize a floating window, by dragging its edge.
-  $('size-field').disabled = !!session?.floating;
-  $('size-hint').hidden = !session?.floating;
+  // Chrome lets only the user resize its own floating window, by dragging its edge; the round bubble takes the size here.
+  const inWindow = !!session?.floating && !session.desktop;
+  $('size-field').disabled = inWindow;
+  $('size-hint').hidden = !inWindow;
   $('noise-suppression').checked = settings.noiseSuppression;
   $('echo-cancellation').checked = settings.echoCancellation;
   // The microphone is opened once, when a recording starts.
@@ -184,7 +194,10 @@ look.addEventListener('change', async ({ target }) => {
   if (target.name === 'size') await saveBubble({ size: target.value });
   else if (target.name === 'background' || target.name === 'shape') await saveCamera({ [target.name]: target.value });
   else if (target === $('mirror')) await saveCamera({ mirror: target.checked });
-  else if (target === $('float-over-apps')) settings = await saveSettings({ floatOverApps: target.checked });
+  else if (target === $('float-over-apps')) {
+    settings = await saveSettings({ floatOverApps: target.checked });
+    renderLook();
+  } else if (target === $('float-window')) settings = await saveSettings({ floatWindow: target.checked });
   else if (target === $('noise-suppression')) settings = await saveSettings({ noiseSuppression: target.checked });
   else if (target === $('echo-cancellation')) settings = await saveSettings({ echoCancellation: target.checked });
 });
@@ -226,6 +239,27 @@ form.addEventListener('submit', async (event) => {
     $('start').disabled = false;
   }
 });
+
+$('connect').addEventListener('click', async () => {
+  await connectTo($('connect').dataset.server);
+  window.close();
+});
+
+/**
+ * Two things are worth a moment's look at the server on this computer: whether
+ * it can float the camera over other apps, and, when the extension is not
+ * connected yet, that it is there to connect to.
+ */
+async function lookForServer() {
+  bubbleCheck = await desktopBubbleCheck(settings);
+  if (!isActive(session) && !lookOpener) renderForm();
+  if (settings.serverToken) return;
+  const found = await findLocalServer();
+  if (!found) return;
+  $('connect').dataset.server = found;
+  $('connect-text').textContent = `Your video server is running on this computer (${shortAddress(found)}). Connect to get a link the moment you stop.`;
+  $('connect-box').hidden = isActive(session);
+}
 
 $('open-setup').addEventListener('click', () => {
   chrome.tabs.create({ url: chrome.runtime.getURL('setup/setup.html') });
@@ -278,3 +312,6 @@ $('quality').value = settings.quality;
 $('click-highlight').checked = tools.clickHighlight;
 renderLook();
 render();
+// Enter starts the recording.
+if (!form.hidden && !$('start').disabled) $('start').focus();
+lookForServer();

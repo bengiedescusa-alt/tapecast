@@ -110,8 +110,8 @@ export class Uploader {
 }
 
 export function describeUploadError(error) {
-  if (error instanceof HttpError && error.status === 401) return 'You are signed out of your Tapecast server. Sign in again in Settings.';
-  if (error?.name === 'TimeoutError') return 'Your Tapecast server did not answer in time.';
-  if (error instanceof TypeError) return 'Could not reach your Tapecast server.';
+  if (error instanceof HttpError && error.status === 401) return 'You are signed out of your video server. Connect again in Settings.';
+  if (error?.name === 'TimeoutError') return 'Your video server did not answer in time.';
+  if (error instanceof TypeError) return 'Could not reach your video server.';
   return error?.message || 'Upload failed.';
 }

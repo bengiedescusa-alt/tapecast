@@ -27,7 +27,10 @@ import { cleanText } from './text.mjs';
 import { sniff } from './thumbnails.mjs';
 
 const KEY = 'workspace';
-const DEFAULT_NAME = 'Tapecast';
+// Without a name of its own the workspace shows none: no product name on any page.
+const DEFAULT_NAME = '';
+// What earlier versions stored when the owner had not chosen a name.
+const OLD_DEFAULT_NAME = 'Tapecast';
 const MAX_NAME = 40;
 const MAX_LOGO_BYTES = 1024 ** 2;
 const LOGO_BOX = { width: 1024, height: 256 };
@@ -60,6 +63,7 @@ export function current() {
     stored = {};
   }
   cached = { ...START, ...stored };
+  if (cached.name === OLD_DEFAULT_NAME) cached.name = DEFAULT_NAME;
   return cached;
 }
 
@@ -112,21 +116,26 @@ export function stylesheet() {
 }
 
 /**
- * What the server puts into every page: the workspace name for titles, the
- * header's brand (the logo, or the icon and the name), the small brand of the
- * embedded player and the address of the brand stylesheet.
+ * What the server puts into every page: the workspace name, and the end it
+ * gives page titles; the header's brand (the logo, or the icon and the name,
+ * or the plain icon when the workspace has neither); the small brand of the
+ * embedded player, if any; and the address of the brand stylesheet.
  */
 export function pageParts() {
   const space = current();
   const name = escapeHtml(space.name);
   const logo = logoUrl(space);
-  const picture = logo
-    ? `<img class="logo" src="${logo}" alt="${name}" width="${space.logo.width}" height="${space.logo.height}" />`
-    : `<img src="/assets/icon.png" alt="" />${name}`;
+  let picture = `<img src="/assets/icon.png" alt="Home" />`;
+  if (logo) picture = `<img class="logo" src="${logo}" alt="${name || 'Home'}" width="${space.logo.width}" height="${space.logo.height}" />`;
+  else if (name) picture = `<img src="/assets/icon.png" alt="" />${name}`;
+  let small = '';
+  if (logo) small = `<img class="logo" src="${logo}" alt="${name}" />`;
+  else if (name) small = `<span>${name}</span>`;
   return {
     __WORKSPACE__: name,
+    __SUFFIX__: name ? ` · ${name}` : '',
     __BRAND__: picture,
-    __BRAND_SMALL__: logo ? `<img class="logo" src="${logo}" alt="${name}" />` : `<span>${name}</span>`,
+    __BRAND_SMALL__: small,
     __BRAND_CSS__: cssUrl(space),
   };
 }
@@ -137,7 +146,7 @@ function cleanName(value) {
   if (typeof value !== 'string') throw new HttpError(400, 'The workspace name must be text.');
   const name = cleanText(value, MAX_NAME + 1).replace(/\s+/g, ' ');
   if (name.length > MAX_NAME) throw new HttpError(400, `The workspace name can be at most ${MAX_NAME} characters.`);
-  return name || DEFAULT_NAME;
+  return name;
 }
 
 function cleanAccent(value) {

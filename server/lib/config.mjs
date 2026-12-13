@@ -13,6 +13,8 @@
 //                     or a language code such as en or de (auto)
 //   LLM_MODEL         language model: a node-llama-cpp model address or a .gguf path
 //   SETUP_CODE        fixed first-run setup code (random by default)
+//   TAPECAST_DESKTOP_BUBBLE=0  never show the camera bubble over other apps (desktop/)
+//   TAPECAST_BUBBLE_TEST=1     test mode for that bubble: a fake camera, and a route that describes its window
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +41,8 @@ export const MAX_VIDEO_BYTES = Number(env.MAX_VIDEO_BYTES || 4 * 1024 ** 3);
 export const SETUP_CODE = env.SETUP_CODE || '';
 
 export const AI_ENABLED = env.TAPECAST_AI !== '0';
+export const DESKTOP_BUBBLE = env.TAPECAST_DESKTOP_BUBBLE !== '0';
+export const BUBBLE_TEST = env.TAPECAST_BUBBLE_TEST === '1';
 
 const WHISPER_MODELS = {
   base: 'onnx-community/whisper-base_timestamped',

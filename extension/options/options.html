@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Tapecast settings</title>
+    <title>Settings</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="../icons/icon-32.png" />
     <link rel="stylesheet" href="../lib/ui.css" />
@@ -10,14 +10,13 @@
   </head>
   <body>
     <main class="page">
-      <div class="brand"><img src="../icons/icon-48.png" alt="" />Tapecast</div>
       <div>
         <h1>Settings</h1>
         <p class="lead">Camera, microphone and site access are on the <a href="../setup/setup.html">setup page</a>.</p>
       </div>
 
       <section class="card" id="signed-in" hidden>
-        <h2>Your Tapecast server</h2>
+        <h2>Your video server</h2>
         <p id="account"></p>
         <p>
           Each recording uploads while you record. When you stop you get a link to a page with the video, its transcript, a
@@ -32,16 +31,20 @@
       </section>
 
       <form class="card" id="sign-in" hidden>
-        <h2>Connect to your Tapecast server</h2>
+        <h2>Connect to your video server</h2>
         <p>
-          Optional. Sign in to upload each recording while you record and get a share link the moment you stop. Without a
+          Optional. Connect to upload each recording while you record and get a share link the moment you stop. Without a
           server, recordings stay on this computer.
         </p>
+        <div class="actions" id="local" hidden>
+          <button class="btn primary" type="button" id="connect-local"></button>
+        </div>
+        <p id="or-sign-in" hidden>Or sign in to a server with its address, your name and your password:</p>
         <label class="field">Server address<input type="url" id="url" placeholder="http://localhost:8787" autocomplete="off" required /></label>
         <label class="field">Name<input type="text" id="name" autocomplete="username" required /></label>
         <label class="field">Password<input type="password" id="password" autocomplete="current-password" required /></label>
         <div class="actions">
-          <button class="btn primary" type="submit" id="submit">Sign in</button>
+          <button class="btn" type="submit" id="submit">Sign in</button>
           <span class="state" id="sign-in-result" role="status"></span>
         </div>
       </form>
@@ -49,21 +52,15 @@
       <section class="card">
         <h2>Keyboard shortcuts</h2>
         <p>
-          Chrome lets an extension suggest only four shortcuts, so drawing and blur have none until you choose them in
-          Chrome's shortcut settings.
+          The browser lets an extension suggest only four shortcuts, so drawing and blur have none until you choose them in
+          the browser's shortcut settings.
         </p>
         <dl class="shortcuts" id="shortcuts"></dl>
         <div class="actions">
-          <button class="btn" type="button" id="open-shortcuts">Change shortcuts in Chrome</button>
+          <button class="btn" type="button" id="open-shortcuts">Change shortcuts</button>
         </div>
       </section>
 
-      <section class="card">
-        <h2>Running the server</h2>
-        <p>The server is in this project's folder and runs on your own computer. The first start prints a link for creating your account.</p>
-        <pre>npm install
-npm start</pre>
-      </section>
     </main>
     <script type="module" src="options.js"></script>
   </body>

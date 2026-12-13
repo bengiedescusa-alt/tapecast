@@ -249,5 +249,5 @@ h1 {
   font-size: 160px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  cursor: pointer; /* a click starts at once */
 }

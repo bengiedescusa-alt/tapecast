@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Set up Tapecast</title>
+    <title>Set up recording</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="../icons/icon-32.png" />
     <link rel="stylesheet" href="../lib/ui.css" />
@@ -10,23 +10,34 @@
   </head>
   <body>
     <main class="page">
-      <div class="brand"><img src="../icons/icon-48.png" alt="" />Tapecast</div>
       <div>
-        <h1>Two permissions and you can record</h1>
-        <p class="lead">Recordings stay on this computer unless you connect your own Tapecast server.</p>
+        <h1>Set up recording</h1>
+        <p class="lead">Two clicks here, then record from the extension’s button in the toolbar.</p>
       </div>
 
       <section class="card">
         <h2>1. Camera and microphone</h2>
-        <p>Needed for the camera bubble and your voice. Screen-only recordings without a microphone work without this.</p>
+        <p>For your camera bubble and your voice. Screen-only recordings without a microphone work without this.</p>
         <div class="actions">
           <button class="btn primary" id="media" type="button">Allow camera and microphone</button>
           <span class="state" id="media-state" role="status"></span>
         </div>
       </section>
 
+      <section class="card" aria-labelledby="server-heading">
+        <h2 id="server-heading">2. Your video server</h2>
+        <p id="server-text">Looking for your video server on this computer…</p>
+        <div class="actions">
+          <button class="btn primary" id="connect" type="button" hidden>Connect to the server on this computer</button>
+          <button class="btn" id="look-again" type="button" hidden>Look again</button>
+          <a class="btn" id="open-videos" target="_blank" rel="noopener" hidden>Open your videos</a>
+          <span class="state" id="server-state" role="status"></span>
+        </div>
+        <p class="hint" id="server-hint" hidden>Server on another computer? Sign in to it in <a href="../options/options.html">Settings</a>.</p>
+      </section>
+
       <section class="card">
-        <h2>2. Follow me across sites <span class="muted">(optional)</span></h2>
+        <h2>3. Follow me across sites <span class="muted">(optional)</span></h2>
         <p>
           Without this, the camera bubble and controls appear on the page you start from and disappear if that tab goes to
           another site. With it, they follow you to any page and any tab. The recording itself is not affected either way.
@@ -38,10 +49,10 @@
       </section>
 
       <section class="card">
-        <h2>3. Record</h2>
+        <h2>4. Record</h2>
         <p>
-          Open the page you want to show, click the Tapecast button in the toolbar (pin it from the puzzle-piece menu), and
-          press Start recording. <code>Alt+Shift+R</code> opens it from the keyboard.
+          Open the page you want to show, click the extension’s button in the toolbar (pin it from the puzzle-piece menu so
+          it stays there) and press Start recording. <code>Alt+Shift+R</code> opens it from the keyboard, and Enter starts.
         </p>
       </section>
     </main>

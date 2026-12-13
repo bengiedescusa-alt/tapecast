@@ -15,7 +15,7 @@
 
 import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -29,6 +29,16 @@ const OUT = path.join(ROOT, 'test/out/e2e');
 const EXT = path.join(OUT, 'ext');
 const ACCOUNT = { name: 'Tester', password: 'e2e password' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Asks `test` again and again until it gives something true, for at most `timeout` ms; returns its last answer. */
+async function until(test, timeout = 10000) {
+  const started = Date.now();
+  for (;;) {
+    const value = await test();
+    if (value || Date.now() - started > timeout) return value;
+    await sleep(100);
+  }
+}
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -94,6 +104,8 @@ const share = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
     SETUP_CODE: 'e2e-setup',
     TAPECAST_AI: '0',
     TAPECAST_NO_ENV_FILE: '1',
+    // The camera bubble over other apps gets a fake camera, as this browser does.
+    TAPECAST_BUBBLE_TEST: '1',
   },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
@@ -117,10 +129,17 @@ const wall = net.createServer((socket) => {
 await new Promise((resolve) => wall.listen(0, '127.0.0.1', resolve));
 
 const pageErrors = [];
+const has = (tool) => spawnSync('sh', ['-c', `command -v ${tool}`]).status === 0;
+/** The processes of the camera bubble over other apps, which the test server starts. */
+const bubbleProcesses = () =>
+  spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' }).stdout.split('\n').filter((line) => line.includes('/electron/dist/') || line.includes('desktop/main.cjs'));
+const electronInstalled = fs.existsSync(path.join(ROOT, 'node_modules/electron/path.txt'));
 // Every address a page or frame in the test browsers asked for that is neither
 // the extension itself nor one of the test's own servers.
 const strayRequests = [];
 const localServers = [demoUrl, `${shareUrl}/`];
+// The extension's pages look for a server on this computer at its usual address, which is not the test's.
+const lookingForServer = ['http://localhost:8787/api/health', 'http://127.0.0.1:8787/api/health'];
 
 /**
  * Starts Chromium with a copy of the extension loaded and returns what the test
@@ -169,7 +188,7 @@ async function openBrowser(extensionDir, extraArgs = [], ignoreDefaultArgs = [],
   context.on('request', (request) => {
     const url = request.url();
     const own = url.startsWith(`chrome-extension://${expectedId}/`) || url.startsWith(`blob:chrome-extension://${expectedId}/`);
-    if (own || /^(data|about):/.test(url) || localServers.some((server) => url.startsWith(server))) return;
+    if (own || /^(data|about):/.test(url) || localServers.some((server) => url.startsWith(server)) || lookingForServer.includes(url)) return;
     let asker = 'a page that was still loading';
     try {
       asker = request.frame().url();
@@ -230,7 +249,7 @@ async function openBrowser(extensionDir, extraArgs = [], ignoreDefaultArgs = [],
     // off unless a check asks for it.
     const base = {
       mode: 'screen+cam', source: 'tab', micId: 'default', camId: 'default', quality: '720',
-      captureAudio: true, countdown: false, floatOverApps: false, serverUrl: '', serverToken: '',
+      captureAudio: true, countdown: false, floatOverApps: false, floatWindow: false, serverUrl: '', serverToken: '',
     };
     return message({ type: 'popup:start', settings: { ...base, ...settings }, tabId: target?.id, windowId: target?.windowId });
   }
@@ -570,6 +589,71 @@ try {
   await options.screenshot({ path: path.join(OUT, '0-settings.png') });
   const TOKEN = await options.evaluate(async () => (await chrome.storage.local.get('settings')).settings.serverToken);
   await options.close();
+
+  // ------------------------------------------ 0b. connecting without typing ---
+  // A browser of its own, never signed in to the server: the extension finds the
+  // server, the person confirms on the server's page, and nothing is typed but
+  // the sign-in that browser needs anyway.
+  console.log('\n0b. Connecting the extension to the server on this computer with two clicks');
+  const pairer = await openBrowser(EXT);
+  try {
+    const setup = pairer.helper;
+    // The usual address is localhost:8787; this test's server is elsewhere, so the extension is told where it is, but not signed in.
+    await setup.evaluate((url) => chrome.storage.local.set({ settings: { serverUrl: url } }), shareUrl);
+    await setup.reload();
+    await setup.waitForSelector('#connect:not([hidden])', { timeout: 10000 });
+    const offer = await setup.locator('#server-text').textContent();
+    await setup.screenshot({ path: path.join(OUT, '0b-setup-found.png'), fullPage: true });
+    check('the setup page finds the server on this computer and offers to connect with one click', /running on this computer \(127\.0\.0\.1:\d+\)/.test(offer), offer);
+
+    const connectPromise = pairer.context.waitForEvent('page', { predicate: (found) => found.url().startsWith(shareUrl), timeout: 10000 });
+    await setup.click('#connect');
+    const connectPage = await connectPromise;
+    const { state } = (await setup.evaluate(() => chrome.storage.session.get('pairing'))).pairing;
+    // Another local web app tries to slip its own code in with the right state, before the person confirms.
+    const other = await pairer.context.newPage();
+    await other.goto(demoUrl);
+    const sneaked = await other.evaluate(([id, pairingState]) => new Promise((resolve) => {
+      chrome.runtime.sendMessage(id, { type: 'pair', code: 'from-somewhere-else', state: pairingState }, (reply) => resolve(chrome.runtime.lastError ? { lastError: true } : reply));
+    }), [pairer.extensionId, state]);
+    await other.close();
+    check(
+      'another web app on this computer cannot connect the extension to itself, even with the right state',
+      sneaked?.ok === false && !(await pairer.stored('settings')).serverToken && (await setup.evaluate(() => chrome.storage.session.get('pairing'))).pairing,
+      JSON.stringify(sneaked),
+    );
+
+    await connectPage.waitForSelector('#name', { timeout: 10000 });
+    check('the server\'s page asks this browser to sign in first, then comes back', connectPage.url().includes('/login?next=%2Fconnect'), connectPage.url());
+    await connectPage.fill('#name', ACCOUNT.name);
+    await connectPage.fill('#password', ACCOUNT.password);
+    await connectPage.click('#submit');
+    await connectPage.waitForSelector('#ask:not([hidden])', { timeout: 10000 });
+    await connectPage.screenshot({ path: path.join(OUT, '0b-connect-ask.png') });
+    check(
+      'the server\'s page asks to connect this extension, with the keyboard on the button',
+      (await connectPage.locator('#ask-text').textContent()).includes(ACCOUNT.name) && (await connectPage.evaluate(() => document.activeElement.id)) === 'connect',
+      await connectPage.locator('#ask-text').textContent(),
+    );
+    const closed = connectPage.waitForEvent('close', { timeout: 10000 }).then(() => true, () => false);
+    await connectPage.click('#connect');
+    await connectPage.waitForSelector('#notice:not([hidden])', { timeout: 10000 });
+    const said = await connectPage.locator('#notice-heading').textContent();
+    await connectPage.screenshot({ path: path.join(OUT, '0b-connect-done.png') });
+    const settings = await pairer.stored('settings');
+    const me = await json(await fetch(`${shareUrl}/api/me`, { headers: { Authorization: `Bearer ${settings.serverToken}` } }));
+    check(
+      'one click there connects the extension: it gets its own token for that server',
+      said === 'Extension connected ✓' && settings.serverUrl === shareUrl && me.status === 200 && me.body.user.name === ACCOUNT.name && settings.serverUser === ACCOUNT.name,
+      `${said}; ${settings.serverUrl}; ${me.status}`,
+    );
+    check('that tab closes by itself and the setup page says it is connected', (await closed) && /Connected to 127\.0\.0\.1:\d+ as Tester ✓/.test(await setup.locator('#server-state').textContent()), await setup.locator('#server-state').textContent());
+    await setup.screenshot({ path: path.join(OUT, '0b-setup-connected.png'), fullPage: true });
+    const replay = await setup.evaluate(async ([id]) => (await chrome.storage.session.get('pairing')).pairing || null, [pairer.extensionId]);
+    check('the connection can only be finished once', replay === null);
+  } finally {
+    await pairer.close();
+  }
 
   // ------------------------------------------- 1. tab + camera + share link ---
   console.log('\n1. Tab with camera bubble, countdown, pause, upload');
@@ -1232,7 +1316,8 @@ try {
   check('popup saves the click highlight setting', (await helper.evaluate(async () => (await chrome.storage.local.get('tools')).tools.clickHighlight)) === false);
   await popupPage.check('input[name="source"][value="desktop"]', { force: true });
   check('popup says where the tools and notes will show for a screen recording', /speaker notes are in the video if on screen/i.test(await popupPage.locator('#tools-hint').textContent()), await popupPage.locator('#tools-hint').textContent());
-  check('popup says sharing the whole screen floats the camera and controls over other apps after one click', /floats the camera and controls over other apps after a click/i.test(await popupPage.locator('#tools-hint').textContent()));
+  // Signed in to a server on this computer that can show the round bubble, so no click is needed for it.
+  check('popup says sharing the whole screen floats the camera over every app in a round bubble', /your camera floats over every app in a round bubble/i.test(await popupPage.locator('#tools-hint').textContent()), await popupPage.locator('#tools-hint').textContent());
   const desktopFormHeight = await popupPage.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
   check('the form fits in the popup window for a window or screen recording too', desktopFormHeight <= 600, `${desktopFormHeight}px of 600`);
   await popupPage.screenshot({ path: path.join(OUT, '9-popup-desktop.png') });
@@ -1386,8 +1471,9 @@ try {
     JSON.stringify(await lookChoices()),
   );
   check(
-    'floating over other apps is on by default and the option says what it needs',
-    (await lookPopup.isChecked('#float-over-apps')) && !(await lookPopup.isDisabled('#float-over-apps')) && /one click in the recorder tab/i.test(await lookPopup.locator('#float-hint').textContent()),
+    'floating over other apps is on by default in a round bubble; the square browser window is only an option, off by default',
+    (await lookPopup.isChecked('#float-over-apps')) && !(await lookPopup.isDisabled('#float-over-apps')) && /in a round bubble/i.test(await lookPopup.locator('#float-hint').textContent()) &&
+      !(await lookPopup.isChecked('#float-window')) && /one click in the recorder tab/i.test(await lookPopup.locator('#float-window-hint').textContent()),
     await lookPopup.locator('#float-hint').textContent(),
   );
   const optionsHeight = await lookPopup.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
@@ -2187,7 +2273,7 @@ try {
     };
 
     await floater.pressToolbarButton(page);
-    await floater.start({ source: 'desktop', floatOverApps: true, micId: 'none', captureAudio: false, countdown: true }, tab);
+    await floater.start({ source: 'desktop', floatOverApps: true, floatWindow: true, micId: 'none', captureAudio: false, countdown: true }, tab);
     let recorder = await recorderPage();
     await recorder.waitForSelector('#float-start', { state: 'visible', timeout: 5000 });
     await sleep(500);
@@ -2377,7 +2463,7 @@ try {
     const { log: slowLog, url: slowFloatUrl, server: slowFloatServer } = await slowDeleteServer();
     await page.bringToFront();
     await floater.pressToolbarButton(page);
-    await floater.start({ source: 'desktop', floatOverApps: true, micId: 'none', captureAudio: false, serverUrl: slowFloatUrl, serverToken: 'slow' }, tab);
+    await floater.start({ source: 'desktop', floatOverApps: true, floatWindow: true, micId: 'none', captureAudio: false, serverUrl: slowFloatUrl, serverToken: 'slow' }, tab);
     recorder = await recorderPage();
     await recorder.waitForSelector('#float-start', { state: 'visible', timeout: 5000 });
     await recorder.click('#float-start');
@@ -2400,7 +2486,7 @@ try {
     // Without the camera, the controls float alone. A take under three seconds is cancelled from there without a question.
     await page.bringToFront();
     await floater.pressToolbarButton(page);
-    await floater.start({ mode: 'screen', source: 'desktop', floatOverApps: true, micId: 'none', captureAudio: false }, tab);
+    await floater.start({ mode: 'screen', source: 'desktop', floatOverApps: true, floatWindow: true, micId: 'none', captureAudio: false }, tab);
     recorder = await recorderPage();
     await recorder.waitForSelector('#float-start', { state: 'visible', timeout: 5000 });
     const controlsLabel = await recorder.locator('#float-start').textContent();
@@ -2423,6 +2509,7 @@ try {
     check('cancel there deletes a short take at once and closes the window', cancelledThere && floating.isClosed() && (await floater.recorderTabs()).length === 0);
 
     // A browser without the API, or with it turned off by a policy: everything stays in the tabs, and the popup says why.
+    await floater.helper.evaluate(async () => chrome.storage.local.set({ settings: { ...(await chrome.storage.local.get('settings')).settings, floatWindow: true } }));
     await floater.context.addInitScript(() => {
       delete Window.prototype.documentPictureInPicture;
       delete window.documentPictureInPicture;
@@ -2438,15 +2525,15 @@ try {
     await plainPopup.click('#more');
     check(
       'without the API the popup says the camera stays in browser tabs, and the option is off',
-      /cannot float the camera and controls over other apps/i.test(unsupportedHint) && (await plainPopup.isDisabled('#float-over-apps')) && !(await plainPopup.isChecked('#float-over-apps')) &&
-        /cannot show a window over other apps/i.test(await plainPopup.locator('#float-hint').textContent()),
+      /cannot float the camera and controls over other apps/i.test(unsupportedHint) && (await plainPopup.isDisabled('#float-window')) && !(await plainPopup.isChecked('#float-window')) &&
+        /cannot show a window over other apps/i.test(await plainPopup.locator('#float-window-hint').textContent()),
       unsupportedHint,
     );
     await plainPopup.screenshot({ path: path.join(OUT, '20-popup-options-unsupported.png') });
     await plainPopup.close();
     await page.bringToFront();
     await floater.pressToolbarButton(page);
-    await floater.start({ source: 'desktop', floatOverApps: true, micId: 'none', captureAudio: false }, tab);
+    await floater.start({ source: 'desktop', floatOverApps: true, floatWindow: true, micId: 'none', captureAudio: false }, tab);
     const plainStarted = await floater.waitForStatus('recording', 10000).then(() => true, () => false);
     recorder = await recorderPage();
     await sleep(800);
@@ -2474,7 +2561,7 @@ try {
     const tab = await tabber.tabIdOf(page);
     await tabber.helper.evaluate(() => chrome.storage.local.set({ camera: { background: 'off', shape: 'circle', mirror: true }, bubble: { size: 'l', x: null, y: null } }));
     await tabber.pressToolbarButton(page);
-    await tabber.start({ source: 'desktop', floatOverApps: true, micId: 'none', captureAudio: false }, tab);
+    await tabber.start({ source: 'desktop', floatOverApps: true, floatWindow: true, micId: 'none', captureAudio: false }, tab);
     let recorder = null;
     for (let tries = 0; tries < 50 && !recorder; tries += 1) {
       recorder = tabber.context.pages().find((found) => found.url().includes('recorder/recorder.html'));
@@ -2531,6 +2618,199 @@ try {
   } finally {
     await tabber.close();
   }
+
+  // --------------------------------------- 22. the round bubble over other apps ---
+  // Signed in to a server on this computer, a whole-screen recording shows the
+  // camera in the server's round bubble: no extra click, nothing on the pages.
+  console.log('\n22. Sharing the whole screen puts the camera in a round bubble over other apps, with no extra click');
+  if (!electronInstalled) {
+    console.log('  (Electron is not installed, so there is no bubble over other apps to test)');
+  } else {
+    const compositor = process.platform === 'linux' && has('xcompmgr') ? spawn('xcompmgr', [], { stdio: 'ignore' }) : null;
+    const bubbleTest = async (payload) => (await json(await fetch(`${shareUrl}/api/bubble/current/test`, {
+      method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, Origin: `chrome-extension://${extensionId}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    }))).body;
+    try {
+      await helper.evaluate(() => chrome.storage.local.set({ camera: { background: 'off', shape: 'circle', mirror: true }, bubble: { size: 'm', x: null, y: null } }));
+      await pressToolbarButton(demoPage);
+      const asked = Date.now();
+      reply = await start({ source: 'desktop', floatOverApps: true, micId: 'none', captureAudio: false, countdown: true, serverUrl: shareUrl, serverToken: TOKEN }, demoTab);
+      let offeredClick = false;
+      for (let tries = 0; tries < 200 && (await getState()).session?.status !== 'recording'; tries += 1) {
+        const recorder = context.pages().find((found) => found.url().includes('recorder/recorder.html'));
+        if (recorder && (await recorder.locator('#float-start').isVisible().catch(() => false))) offeredClick = true;
+        await sleep(100);
+      }
+      const { session } = await getState();
+      check(
+        'the recording starts with no click in the recorder tab, and the camera is in the bubble, not on the page',
+        reply?.ok && session?.status === 'recording' && session.desktop === true && session.floating === true && !offeredClick &&
+          !demoPage.frames().some((frame) => frame.url().includes('camera/camera.html')),
+        `${Date.now() - asked} ms to recording; ${JSON.stringify({ desktop: session?.desktop, floating: session?.floating, offeredClick })}`,
+      );
+      const seen = await bubbleTest({ do: 'inspect' });
+      check('the bubble is on screen, above other apps, with the live camera', seen?.visible && seen.alwaysOnTop && seen.page.camera.live && seen.page.bubble, JSON.stringify(seen?.bounds));
+      fs.writeFileSync(path.join(OUT, '22-bubble.png'), Buffer.from(seen.png, 'base64'));
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'x11grab', '-i', process.env.DISPLAY || ':99', '-frames:v', '1', path.join(OUT, '22-screen-bubble.png')]);
+      // The page's toolbar follows the camera: its size choices apply to the round bubble too.
+      const toolbar = await openOverlay(demoPage);
+      await toolbar.press('Camera options');
+      await toolbar.press('Large bubble');
+      await toolbar.press('Done');
+      await toolbar.close();
+      const grown = await until(async () => (await bubbleTest({ do: 'inspect' }))?.page.bubble?.width === 300, 5000);
+      check('the size chosen in the page toolbar changes the round bubble at once', grown);
+
+      await bubbleTest({ do: 'press', target: 'pause' });
+      const pausedThere = await waitForStatus('paused', 5000).then(() => true, () => false);
+      await bubbleTest({ do: 'press', target: 'pause' });
+      const resumedThere = await waitForStatus('recording', 5000).then(() => true, () => false);
+      check('pause and resume work from the bubble', pausedThere && resumedThere);
+      await sleep(2000);
+      const placed = (await bubbleTest({ do: 'inspect' }));
+      const screenSize = await demoPage.evaluate(() => [screen.width, screen.height]);
+      const tShown = (await getState()).session.elapsedBase / 1000 + (Date.now() - (await getState()).session.runningSince) / 1000 - 0.5;
+      const circle = { x: placed.bounds.x + placed.page.bubble.x, y: placed.bounds.y + placed.page.bubble.y, side: placed.page.bubble.width };
+      // The middle half of the bubble, kept on screen.
+      const left = Math.max(0, circle.x + circle.side / 4);
+      const top = Math.max(0, circle.y + circle.side / 4);
+      const region = [left / screenSize[0], top / screenSize[1], (circle.side / 2) / screenSize[0], (circle.side / 2) / screenSize[1]];
+      const viewerPromise = context.waitForEvent('page', { predicate: (found) => found.url().includes('viewer/viewer.html'), timeout: 30000 });
+      await bubbleTest({ do: 'press', target: 'stop' });
+      const bubbleViewer = await viewerPromise;
+      await bubbleViewer.waitForFunction(() => document.getElementById('video').readyState >= 1, null, { timeout: 15000 });
+      const gone = await until(() => bubbleProcesses().length === 0, 8000);
+      check('stop in the bubble saves the recording and closes the bubble, leaving no process', gone && !(await getState()).session, bubbleProcesses().join(' | '));
+      const bubbleFile = path.join(OUT, '22-bubble.webm');
+      await exportFromViewer(bubbleViewer, bubbleFile);
+      await bubbleViewer.close();
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(tShown), '-i', bubbleFile, '-frames:v', '1', path.join(OUT, '22-video-frame-bubble.png')]);
+      const green = colourShare(bubbleFile, tShown, region, (r, g, b) => g > 90 && r < 90 && b < 90);
+      check('the camera in the round bubble is in the recorded screen video', green > 0.3, `green ${(green * 100).toFixed(1)}% of the bubble's middle; bubble ${JSON.stringify(circle)}`);
+    } finally {
+      compositor?.kill();
+    }
+
+    // One tab is shared: the camera stays on the page, where the tab recording shows it, and the bubble closes.
+    const single = await openBrowser(EXT, [], [], { share: 'Tapecast test page' });
+    try {
+      const page = await single.context.newPage();
+      await page.goto(demoUrl);
+      const tab = await single.tabIdOf(page);
+      await single.pressToolbarButton(page);
+      await single.start({ source: 'desktop', floatOverApps: true, micId: 'none', captureAudio: false, serverUrl: shareUrl, serverToken: TOKEN }, tab);
+      await single.waitForStatus('recording');
+      await sleep(1500);
+      const { session } = await single.getState();
+      check(
+        'sharing one tab keeps the camera on the page and closes the bubble',
+        session.desktop === false && session.floating === false && page.frames().some((frame) => frame.url().includes('camera/camera.html')) && (await until(() => bubbleProcesses().length === 0, 8000)),
+        JSON.stringify({ desktop: session.desktop, floating: session.floating, processes: bubbleProcesses().length }),
+      );
+      await single.message({ type: 'control', action: 'cancel' });
+      await single.waitForStatus('idle');
+    } finally {
+      await single.close();
+    }
+
+    /** The bubble's own process as soon as it starts, for doing something to it. */
+    const bubbleMain = async () => {
+      for (let tries = 0; tries < 400; tries += 1) {
+        const line = bubbleProcesses().find((found) => found.includes('desktop/main.cjs'));
+        if (line) return Number(line.trim().split(/\s+/)[0]);
+        await sleep(10);
+      }
+      return null;
+    };
+    const recorderNow = () => context.pages().find((found) => found.url().includes('recorder/recorder.html'));
+
+    // The bubble passed the check, then cannot start. With the square window asked for, that is offered instead,
+    // in the recorder tab that is still in front; one click there floats the camera.
+    await pressToolbarButton(demoPage);
+    await start({ source: 'desktop', floatOverApps: true, floatWindow: true, micId: 'none', captureAudio: false, serverUrl: shareUrl, serverToken: TOKEN }, demoTab);
+    const doomed = await bubbleMain();
+    if (doomed) process.kill(doomed, 'SIGKILL');
+    let recorderTab = null;
+    const offered = await until(async () => {
+      recorderTab = recorderNow();
+      return recorderTab && recorderTab.locator('#float-start').isVisible().catch(() => false);
+    }, 15000);
+    const offerHint = offered ? await recorderTab.locator('#hint').textContent() : '';
+    if (offered) await recorderTab.click('#float-start');
+    const fellBack = await waitForStatus('recording', 15000).then(() => true, () => false);
+    const squareState = (await getState()).session;
+    check(
+      'if the bubble cannot start after all, the square window the person asked for is offered instead, and one click floats the camera',
+      doomed && offered && /could not start/i.test(offerHint) && fellBack && squareState?.floatOpen === true && squareState.floating === true && squareState.desktop === false,
+      `${offerHint} | ${JSON.stringify({ floatOpen: squareState?.floatOpen, floating: squareState?.floating, desktop: squareState?.desktop })}`,
+    );
+    await message({ type: 'control', action: 'cancel' });
+    await waitForStatus('idle');
+
+    // The bubble starts but never comes up. Without the square window, the recording starts once the wait is over,
+    // with the camera on the page from its first moment, and the bubble is closed.
+    await pressToolbarButton(demoPage);
+    const waited = Date.now();
+    await start({ source: 'desktop', floatOverApps: true, floatWindow: false, micId: 'none', captureAudio: false, serverUrl: shareUrl, serverToken: TOKEN }, demoTab);
+    const stuck = await bubbleMain();
+    if (stuck) process.kill(stuck, 'SIGSTOP');
+    let claimed = false;
+    for (let tries = 0; tries < 150 && (await getState()).session?.status !== 'recording'; tries += 1) {
+      if ((await getState()).session?.desktop) claimed = true;
+      await sleep(100);
+    }
+    const late = (await getState()).session;
+    const lateNote = await recorderNow()?.locator('#note').textContent();
+    check(
+      'if the bubble never comes up, the recording starts after the wait with the camera on the page, and says why and what else there is',
+      stuck && !claimed && late?.status === 'recording' && late.desktop === false && late.floating === false &&
+        demoPage.frames().some((frame) => frame.url().includes('camera/camera.html')) && /took too long/.test(lateNote) && /square browser window/.test(lateNote),
+      `${Date.now() - waited} ms; ${lateNote}`,
+    );
+    await message({ type: 'control', action: 'cancel' });
+    await waitForStatus('idle');
+    check('the bubble that never came up is stopped too', await until(() => bubbleProcesses().length === 0, 10000), bubbleProcesses().join(' | '));
+  }
+
+  // ------------------------------------------- 23. Enter starts, a click skips ---
+  console.log('\n23. Enter starts a recording, and a click on the countdown skips it');
+  await helper.evaluate(async () => chrome.storage.local.set({ settings: { ...(await chrome.storage.local.get('settings')).settings, mode: 'screen', source: 'desktop', micId: 'none', captureAudio: false, countdown: true, floatOverApps: false } }));
+  const enterPopup = await context.newPage();
+  await enterPopup.setViewportSize({ width: 340, height: 600 });
+  await enterPopup.goto(`chrome-extension://${extensionId}/popup/popup.html`);
+  await enterPopup.waitForSelector('#idle:not([hidden])');
+  const focused = await enterPopup.evaluate(() => document.activeElement.id);
+  const remembered = await enterPopup.evaluate(() => [document.querySelector('input[name="mode"]:checked').value, document.querySelector('input[name="source"]:checked').value]);
+  await enterPopup.keyboard.press('Enter');
+  const enterStarted = await waitForStatus(['countdown', 'recording'], 10000).then(() => true, () => false);
+  check('the popup opens on the last mode and source, with the keyboard on Start, and Enter starts', focused === 'start' && remembered.join() === 'screen,desktop' && enterStarted, `${focused}; ${remembered}`);
+  await message({ type: 'control', action: 'cancel' });
+  await waitForStatus('idle');
+  await helper.evaluate(async () => chrome.storage.local.set({ settings: { ...(await chrome.storage.local.get('settings')).settings, mode: 'screen+cam', source: 'tab' } }));
+
+  await pressToolbarButton(demoPage);
+  await start({ mode: 'screen', micId: 'none', countdown: true }, demoTab);
+  await waitForStatus('countdown');
+  const shadow = await openOverlay(demoPage);
+  await shadow.waitFor('.countdown');
+  const prompt = await shadow.text('.countdown small');
+  await demoPage.screenshot({ path: path.join(OUT, '23-countdown.png') });
+  await shadow.close();
+  const clicked = Date.now();
+  await demoPage.mouse.click(400, 300);
+  await waitForStatus('recording', 5000);
+  const skipped = Date.now() - clicked;
+  await sleep(2500);
+  viewer = await stopAndOpenViewer();
+  const skipFile = path.join(OUT, '23-skipped.webm');
+  await exportFromViewer(viewer, skipFile);
+  await viewer.close();
+  const skipBrightness = firstFrameBrightness(skipFile);
+  check(
+    'a click on the countdown starts the recording at once, and the countdown is not in the video',
+    prompt === 'Click to start now' && skipped < 1500 && skipBrightness > 150,
+    `${skipped} ms; first frame brightness ${skipBrightness.toFixed(0)}`,
+  );
 
   // ------------------------------------------------- 21. nothing goes out ---
   console.log('\n21. Nothing is asked of the outside world');

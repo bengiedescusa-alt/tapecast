@@ -84,7 +84,7 @@ function createFloat(win, { withCamera, camId, state, control, onClose }) {
     return el('button', { type: 'button', 'aria-label': label, title: label }, [icon(name)]);
   }
 
-  doc.title = 'Tapecast';
+  doc.title = 'Recording';
   doc.head.append(el('link', { rel: 'stylesheet', href: chrome.runtime.getURL('recorder/float.css') }));
 
   const waiting = el('p', { text: 'Your camera shows here when the recording starts.' });

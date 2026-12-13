@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connect the recorder__SUFFIX__</title>
+    <link rel="icon" href="/assets/icon.png" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="stylesheet" href="__BRAND_CSS__" />
+    <meta name="application-name" content="__WORKSPACE__" />
+  </head>
+  <body>
+    <main class="page narrow">
+      <a class="brand" href="/">__BRAND__</a>
+      <section class="card" id="ask" hidden>
+        <div>
+          <h1>Connect the recorder?</h1>
+          <p class="muted" id="ask-text"></p>
+        </div>
+        <div class="row">
+          <button class="btn primary" type="button" id="connect">Connect this extension</button>
+          <a class="btn quiet" href="/" id="not-now">Not now</a>
+        </div>
+        <p class="state" id="result" role="status"></p>
+      </section>
+      <section class="card" id="notice" hidden>
+        <h1 id="notice-heading"></h1>
+        <p class="muted" id="notice-text"></p>
+      </section>
+    </main>
+    <script type="module" src="/assets/connect.js"></script>
+  </body>
+</html>

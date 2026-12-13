@@ -1,5 +1,5 @@
 // Sign in, first-run setup and joining from an invite link share one form.
-import { $, api, pageOnThisSite, setState, workspaceName } from './common.js';
+import { $, api, pageOnThisSite, pageTitle, setState } from './common.js';
 
 const path = location.pathname;
 const params = new URLSearchParams(location.search);
@@ -40,7 +40,7 @@ async function start() {
   }
 
   const copy = COPY[mode];
-  document.title = `${copy.heading} · ${workspaceName()}`;
+  document.title = pageTitle(copy.heading);
   $('heading').textContent = copy.heading;
   $('lead').textContent = copy.lead;
   $('lead').hidden = !copy.lead;

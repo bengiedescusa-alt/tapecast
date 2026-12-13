@@ -1,0 +1,250 @@
+/* The camera bubble over other apps. The window is transparent: only the
+   bubble, its ring and shadow, and the controls when wanted can be seen. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font: 600 13px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- bubble */
+
+.bubble {
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 220ms ease-out, transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1.15);
+}
+
+.app.shown .bubble {
+  opacity: 1;
+  transform: none;
+}
+
+.bubble.dragging {
+  cursor: grabbing;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #1b1e26;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.92), 0 8px 22px rgba(0, 0, 0, 0.32);
+  transition: border-radius 200ms ease;
+}
+
+.bubble.rounded .frame,
+.bubble.rounded .countdown {
+  border-radius: 16%;
+}
+
+video,
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mirror video,
+.mirror canvas {
+  transform: scaleX(-1);
+}
+
+/* Nothing is shown until the first blurred picture is ready. */
+.veiled video {
+  opacity: 0;
+}
+
+.message {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 16%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: #c9cdd6;
+  font: 500 12px/1.35 system-ui, sans-serif;
+}
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(10, 11, 14, 0.55);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+}
+
+.countdown span {
+  font-size: 64px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown small {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* ------------------------------------------------------------- controls */
+
+.pill {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 22px;
+  background: rgba(17, 19, 24, 0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  color: #f2f3f5;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.96);
+  transition: opacity 160ms ease-out, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pill.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.controls,
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ask {
+  gap: 6px;
+  padding-left: 8px;
+}
+
+.ask span {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pill button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color 120ms;
+}
+
+.pill button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.pill button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pill svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  flex: none;
+}
+
+.pill .stop {
+  padding-right: 12px;
+}
+
+.pill .stop svg {
+  fill: #ff6542;
+}
+
+.pill .skip,
+.ask button {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0 11px;
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.ask button.strong {
+  border-color: #ff6542;
+  background: #ff6542;
+  color: #1a0d08;
+}
+
+.ask button.strong:hover {
+  background: #ff7a5c;
+}
+
+.sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Moves the window when there is no bubble to hold it by. */
+.grip {
+  width: 14px;
+  height: 24px;
+  margin: 0 2px 0 2px;
+  cursor: grab;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 1.4px, transparent 1.6px) 0 0 / 7px 6px;
+}
+
+.app[data-status='paused'] .stop svg {
+  fill: #f2f3f5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .pill,
+  .frame {
+    transition: none;
+  }
+}

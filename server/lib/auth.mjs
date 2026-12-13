@@ -115,6 +115,7 @@ function cleanPassword(value) {
 
 export const publicUser = (user) => (user ? { id: user.id, name: user.name, role: user.role } : null);
 export const userCount = () => get('SELECT COUNT(*) AS n FROM users').n;
+export const userById = (id) => get('SELECT * FROM users WHERE id = ?', id) || null;
 export const listUsers = () => all('SELECT id, name, role, created_at FROM users ORDER BY created_at');
 
 async function createUser(name, password, role) {
@@ -301,6 +302,25 @@ export function authenticate(req) {
     run('UPDATE sessions SET last_seen = ?, expires_at = ? WHERE hash = ?', now, now + life, session.hash);
   }
   return get('SELECT * FROM users WHERE id = ?', session.user_id) || null;
+}
+
+/**
+ * The signed-in user of a request that carries the extension's own token: a
+ * Bearer token of the kind the extension is given. A browser's session cookie
+ * does not count, even when sent as a token.
+ */
+export function extensionUser(req) {
+  const found = readToken(req);
+  const session = found?.via === 'bearer' && get('SELECT kind FROM sessions WHERE hash = ? AND expires_at > ?', sha256(found.token), Date.now());
+  const user = session?.kind === 'api' ? authenticate(req) : null;
+  if (!user) throw new HttpError(401, 'Sign in first.');
+  return user;
+}
+
+/** Whether this person's extension is signed in. */
+export function extensionStatus(user) {
+  const row = get("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND kind = 'api' AND expires_at > ?", user.id, Date.now());
+  return { connected: row.n > 0 };
 }
 
 export function requireUser(req) {

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Library · __WORKSPACE__</title>
+    <title>Library__SUFFIX__</title>
     <link rel="icon" href="/assets/icon.png" />
     <link rel="stylesheet" href="/assets/app.css" />
     <link rel="stylesheet" href="__BRAND_CSS__" />
@@ -30,6 +30,20 @@
         <button class="btn primary" type="button" id="upload" aria-describedby="upload-hint">Upload a video</button>
         <input class="offscreen" type="file" id="upload-file" multiple accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.m4v,.mov,.webm,.mkv" tabindex="-1" aria-hidden="true" />
       </div>
+      <section class="card start" id="start" aria-labelledby="start-heading" hidden>
+        <div class="row">
+          <h2 class="grow" id="start-heading">Set up recording</h2>
+          <button class="btn quiet small" type="button" id="start-close">Not now</button>
+        </div>
+        <ol class="steps" id="start-steps">
+          <li id="start-load">
+            <span id="start-load-text"></span>
+            <span class="copyable" id="start-folder-row" hidden><code id="start-folder"></code><button class="btn small" type="button" id="start-copy-folder">Copy</button></span>
+          </li>
+          <li id="start-connect">On the setup page that opens, click <strong>Allow camera and microphone</strong>, then <strong>Connect to the server on this computer</strong>.</li>
+        </ol>
+        <p class="state" id="start-state" role="status"></p>
+      </section>
       <p class="hint small" id="upload-hint" hidden>MP4, MOV, WebM or MKV files. You can also drop files onto this page.</p>
       <section class="card upload" id="upload-box" aria-labelledby="upload-name" hidden>
         <div class="row">
@@ -71,7 +85,6 @@
       <section class="card empty" id="empty" hidden>
         <h2 id="empty-heading"></h2>
         <p class="muted" id="empty-text"></p>
-        <a class="btn" href="/settings" id="empty-action">Connect the extension</a>
         <button class="btn" type="button" id="empty-search-all" hidden>Search all videos</button>
       </section>
     </main>

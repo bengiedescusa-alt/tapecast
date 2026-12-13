@@ -94,6 +94,7 @@ label.check input { margin-top: 4px; accent-color: var(--accent); }
 .page.narrow { max-width: 460px; padding-top: 9vh; }
 .page.medium { max-width: 760px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 14px; }
+.card h1 + p { margin-top: 6px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .row .grow { flex: 1; min-width: 180px; }
 
@@ -161,6 +162,16 @@ label.check + .hint { margin-left: 29px; }
   background: color-mix(in srgb, var(--bg) 80%, transparent); outline: 3px dashed var(--accent); outline-offset: -14px;
 }
 .drop p { padding: 14px 22px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 17px; font-weight: 600; }
+/* The first steps after creating an account, until the extension is connected. */
+.start { border-color: var(--accent); }
+.steps { display: grid; gap: 10px; padding-left: 22px; }
+.steps li { padding-left: 4px; }
+.copyable { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: middle; }
+#start-folder-row { display: flex; margin-top: 6px; }
+.copyable code {
+  padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+  font-size: 13.5px; overflow-wrap: anywhere; user-select: all;
+}
 .empty { text-align: center; padding: 56px 20px; display: grid; gap: 10px; justify-items: center; }
 .empty p { max-width: 46ch; }
 

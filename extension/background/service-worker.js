@@ -2,7 +2,7 @@
 // worker can be suspended by the browser at any time without hurting a
 // recording. All session state lives in chrome.storage.session.
 
-import { ACTIVE_STATUSES, isActive, isRestrictedUrl } from '../lib/common.js';
+import { ACTIVE_STATUSES, isActive, isRestrictedUrl, saveSettings } from '../lib/common.js';
 
 const SESSION_KEY = 'session';
 const ERROR_KEY = 'lastError';
@@ -58,7 +58,8 @@ function publicView(session) {
     recorderTabId: session.recorderTabId,
     floatable: !!session.floatable, // a floating window may be opened for this recording
     floatOpen: !!session.floatOpen, // it is open
-    floating: !!session.floating, // and the camera is in it, not on the pages
+    desktop: !!session.desktop, // the round bubble over other apps is on screen
+    floating: !!session.floating, // and the camera is in it or that window, not on the pages
     singleSurface: !!session.singleSurface, // one tab or window is shared, so the camera stays on the pages
   };
 }
@@ -395,6 +396,51 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (response) => sendResponse(response),
     (error) => sendResponse({ ok: false, error: String(error?.message || error) }),
   );
+  return true;
+});
+
+/**
+ * The server's /connect page, after the person pressed "Connect this
+ * extension" there, hands over a one-time code. It is taken only from the very
+ * server the person chose to connect to on one of this extension's pages, in
+ * the last ten minutes, with the random state given to that page; and the
+ * token it is traded for comes straight from that server. The pending
+ * connection is kept until it works, so a failed try can be pressed again;
+ * the server's codes themselves work once. It runs outside the queue of
+ * recording events, which a slow server must not hold up.
+ */
+async function finishPairing(message, sender) {
+  const { pairing } = await chrome.storage.session.get('pairing');
+  const expected = pairing && Date.now() < pairing.until && sender.origin === pairing.origin && message.state === pairing.state;
+  if (!expected || typeof message.code !== 'string' || message.code.length > 200) {
+    return { ok: false, error: 'Start connecting again from the extension.' };
+  }
+  try {
+    const response = await fetch(`${pairing.origin}/api/pair/exchange`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: message.code }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.token) return { ok: false, error: data?.error || `The server answered ${response.status}.` };
+    await saveSettings({ serverUrl: pairing.origin, serverToken: data.token, serverUser: data.user?.name || '' });
+    await chrome.storage.session.remove('pairing'); // done: it cannot be finished a second time
+  } catch {
+    return { ok: false, error: 'The server did not answer. Is it still running?' };
+  }
+  // Back to the page the person started from, once they have seen it worked there.
+  if (pairing.opener != null && sender.tab?.id != null) {
+    setTimeout(() => {
+      chrome.tabs.update(pairing.opener, { active: true }).then(() => chrome.tabs.remove(sender.tab.id), () => {});
+    }, 1500);
+  }
+  return { ok: true };
+}
+
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  if (message?.type !== 'pair') return false;
+  finishPairing(message, sender).then(sendResponse, () => sendResponse({ ok: false, error: 'Something went wrong. Start again.' }));
   return true;
 });
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Settings · __WORKSPACE__</title>
+    <title>Settings__SUFFIX__</title>
     <link rel="icon" href="/assets/icon.png" />
     <link rel="stylesheet" href="/assets/app.css" />
     <link rel="stylesheet" href="__BRAND_CSS__" />
@@ -24,8 +24,9 @@
       <h1>Settings</h1>
 
       <section class="card">
-        <h2>Connect the extension</h2>
-        <p class="muted">In the Tapecast extension, open Settings, enter this address and sign in with your name and password. Recordings then upload here while you record.</p>
+        <h2>The recorder extension</h2>
+        <p class="state" id="extension-state" role="status"></p>
+        <p class="muted">On this computer, open the extension's setup page and click Connect to the server on this computer. Anywhere else, open the extension's settings and sign in with your name, your password and this address. Recordings then upload here while you record.</p>
         <div class="row">
           <input type="text" id="address" readonly class="grow" aria-label="Server address" />
           <button class="btn" type="button" id="copy-address">Copy</button>
@@ -52,8 +53,8 @@
         <p class="muted">How the pages of this server look to everyone, and what new videos start with.</p>
         <label class="field">
           Name
-          <input type="text" id="ws-name" maxlength="40" autocomplete="off" required />
-          <span class="hint">Shown at the top of every page, on the sign-in page and in page titles.</span>
+          <input type="text" id="ws-name" maxlength="40" autocomplete="off" />
+          <span class="hint">Shown at the top of every page, on the sign-in page and in page titles. Leave it empty to show no name.</span>
         </label>
         <div class="field">
           <span id="ws-logo-label">Logo</span>

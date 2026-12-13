@@ -1,6 +1,6 @@
 # Tapecast
 
-A screen recorder you run yourself: a Chrome extension that records a tab, a
+A screen recorder you run yourself: a Chrome and Edge extension that records a tab, a
 window or the whole screen with a camera bubble, and a server on your own
 computer that gives every recording a share link, an MP4, a transcript,
 captions, an AI-written title, summary, chapters and documents, comments and
@@ -18,12 +18,12 @@ server works, its API and a feature comparison with Loom are in
 ## Set up
 
 You need [Node.js](https://nodejs.org) 22.13 or newer, `ffmpeg` on your PATH
-(recommended; a bundled copy is used otherwise) and Chrome 116 or newer.
+(recommended; a bundled copy is used otherwise) and Chrome or Edge 116 or newer.
 
-**Easiest:** follow `START HERE.txt`. Double-click **Start Tapecast.command**
-(Mac) or **Start Tapecast (Windows).bat**; it checks Node.js, installs what is
-needed the first time, starts the server and opens the setup page. Then do
-steps 2 and 3 below.
+**Easiest:** follow `START HERE.txt`. Double-click **Start (Windows).bat** or
+**Start (Mac).command**; it checks Node.js, installs what is needed the first
+time (including the camera bubble's helper, about 100 MB), starts the server
+and opens the setup page. Then do steps 2 and 3 below.
 
 **1. Start the server** (in the project folder):
 
@@ -36,16 +36,26 @@ npm start
 ```
 
 The first start prints a setup link. Open it and create the owner account.
+The library then shows a **Set up recording** card with the extensions page's
+address and the extension folder, each with a Copy button. **Not now** puts it
+away. Opened from another computer, it says the extension folder is on the
+server's computer and to sign in with name, password and address.
 
 **2. Install the extension:**
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
+1. Open `edge://extensions` (Edge) or `chrome://extensions` (Chrome) and turn
+   on **Developer mode**.
 2. Click **Load unpacked** and choose the `extension` folder.
 3. A setup tab opens. Click **Allow camera and microphone**.
-4. Pin Tapecast from the puzzle-piece menu.
+4. Pin the extension (it is called **Recorder**) from the puzzle-piece menu.
 
-**3. Connect them:** in the extension, open **Settings**, enter the server
-address (`http://localhost:8787`) and sign in with the account you created.
+**3. Connect them:** on the setup tab click **Connect to the server on this
+computer**, then **Connect this extension** on the page that opens. Nothing is
+typed: the server hands the extension a single-use code that works for two
+minutes, and the extension trades it for its sign-in. The card in the library
+changes to **Extension connected ✓**. For a server on another computer, open the
+extension's **Settings** and sign in with the server's address, your name and
+your password.
 
 **4. Optional, download the AI models now** (about 2.7 GB) instead of waiting
 during your first recording:
@@ -54,14 +64,15 @@ during your first recording:
 npm run models
 ```
 
-**Upgrading from 0.2.0 or 0.3.0:** replace the code and run `npm install`. The database
+**Upgrading from 0.2.0, 0.3.0 or 0.4.0:** replace the code and run `npm install`. The database
 upgrades itself on first start; nothing is removed and existing links keep
 working. Copy the `server/data` folder first if you want to be able to go back.
 
 ## Record
 
-Open the page you want to show, click the Tapecast button, choose what to
-record and press **Start recording**.
+Open the page you want to show, click the extension's button, choose what to
+record and press **Start recording** (or Enter). The 3-second countdown can be
+clicked to start at once.
 
 | Mode | What you get |
 |---|---|
@@ -84,17 +95,31 @@ downloaded as `.webm`.
   not. Also changeable during a recording from the camera button in the toolbar.
 - **Reduce background noise** and **Cancel echo**, both on by default, using
   the browser's own sound clean-up. They apply from the next recording.
-- **Float over other apps:** when you share your whole screen, the camera
-  bubble and the recording controls (time, pause, stop, restart, delete) sit in
-  a small window that stays on top of every app, so the camera is in the video
-  wherever you work. Chrome asks for one click first: the recorder tab shows
-  **Float camera and continue** before you choose what to share. If you then
-  share one tab or window instead, the camera stays on your Chrome tabs and the
-  floating window keeps only the controls, because a separate window is not
-  part of such a recording. If you close the window the recording goes on and
-  the bubble returns to the page; **Float camera over other apps** in the popup
-  brings it back. Screen-only recordings float just the controls. Turn it off
-  under **Options**. Tab recordings keep the bubble on the page.
+- **Float over other apps:** when you share your whole screen, the camera sits
+  in a round bubble above every app, with no window frame and no extra click,
+  so it is in the video wherever you work. Clicks beside the bubble reach the
+  app underneath. Hover over it for the time, pause, restart and delete; drag
+  it anywhere and it opens there next time. Size, shape, mirror and blur follow
+  the popup and the page toolbar. Screen-only recordings get just a small
+  control pill. The bubble is a small helper app (Electron) that the server on
+  this computer starts for the recording and closes when it ends; it needs the
+  server on the same computer and the owner's account, and makes no network
+  requests. If you share one tab or window instead, the camera stays on your
+  browser tabs. Without the helper (server on another computer, the helper not
+  installed, or `TAPECAST_DESKTOP_BUBBLE=0`) the camera stays on your browser
+  tabs and the recorder tab says why; **Without it, use a square browser
+  window** under **Options** then floats it in a small browser window instead.
+  If the bubble cannot start, takes more than 10 seconds to come up, or closes,
+  the camera stays on (or returns to) your browser tabs, or, with the square
+  window turned on, the recorder tab offers it with one click. After two failed
+  starts the bubble is tried again five minutes later.
+  On Windows, desktop apps must be allowed to use the camera (Settings →
+  Privacy & security → Camera). Turn floating off under **Options**. Tab
+  recordings keep the bubble on the page.
+- **The browser's sharing bar:** while a window or the screen is shared, the
+  browser shows "Recorder is sharing your screen" with **Stop sharing** and
+  **Hide**. The browser draws it and no extension can remove it; **Hide** tucks
+  it away.
 
 **Tools on the page while recording** (in the recording toolbar):
 
@@ -105,7 +130,7 @@ downloaded as `.webm`.
 - **Blur:** click things on the page to blur or unblur them, **Unblur all**,
   Esc when done. Blur gets stronger for larger text and pictures, so headlines
   and logos are hidden as well as small print. If a page keeps undoing it,
-  Tapecast covers the item with a plain block and says so. Everything is undone
+  the extension covers the item with a plain block and says so. Everything is undone
   when the recording stops or is cancelled, including on pages you come back to
   with Back or Forward.
 - **Speaker notes:** a small separate window, from the popup or the toolbar.
@@ -115,7 +140,7 @@ downloaded as `.webm`.
 
 | Shortcut | Action |
 |---|---|
-| Alt+Shift+R | Open Tapecast |
+| Alt+Shift+R | Open the recorder |
 | Alt+Shift+P | Pause or resume |
 | Alt+Shift+S | Stop and save |
 | Alt+Shift+X | Cancel and delete (at once, without asking) |
@@ -218,7 +243,7 @@ chapters, `?t=`, the button and a password form when needed, but no comments.
 The Share dialog gives the embed code. Views inside embeds are counted. An
 oEmbed address (`/api/oembed?url=<link>`) lets sites that support it embed from
 the link alone. Members-only videos cannot use a visitor's sign-in inside
-another website (browsers keep it away) and offer "Open on Tapecast" instead.
+another website (browsers keep it away) and offer "Open the video page" instead.
 
 **Button (call to action):** a label up to 40 characters and an `http` or
 `https` address, shown next to the title and over the player when the video
@@ -258,8 +283,10 @@ numbers without a name.
 
 The owner's **Settings → Workspace** sets:
 
-- a **name** (default "Tapecast"), shown at the top of every page, on the
-  sign-in page, the watch page and the embedded player, and in page titles;
+- a **name** (empty by default), shown at the top of every page, on the
+  sign-in page, the watch page and the embedded player, and in page titles.
+  With no name and no logo, pages show no product name at all: titles read
+  "Sign in", "Library" or the video's title, and link previews name no site;
 - a **logo** (PNG, JPEG or WebP up to 1 MB), redrawn by ffmpeg as a PNG at most
   256 pixels tall with nothing else from the file kept; it replaces the icon
   and name in the header;
@@ -309,6 +336,7 @@ Copy `.env.example` to `.env` and edit it, or set environment variables.
 | `WHISPER_MODEL` | `small` | `base` is faster, `large-v3-turbo` more accurate |
 | `LLM_MODEL` | Qwen3 4B Instruct, 4-bit | Any GGUF model address or file path |
 | `TAPECAST_AI` | on | `0` turns off transcripts, summaries and documents |
+| `TAPECAST_DESKTOP_BUBBLE` | on | `0` turns off the round camera bubble over other apps |
 
 ## The AI, plainly
 
@@ -374,22 +402,55 @@ computer. It needs Playwright (`npm i -D playwright`, then
 `npx playwright install chromium`). On a machine with a display, leave out
 `xvfb-run -a`. `ALL_SITES=1` also tests the bubble following you between tabs.
 
-Last results: server 580 checks passed with the real models
-(544 with `TAPECAST_AI=0`); extension 218 (219 with
-`ALL_SITES=1`), on Linux in Chromium only.
+```bash
+xvfb-run -a node test/desktop.mjs
+```
+
+starts the round bubble helper with a fake camera and checks its window (frameless,
+transparent, on top, out of the taskbar), that clicks beside it go through,
+its controls, saving its place, that it closes when the recording ends or the
+server stops or is killed, that it makes no network requests, and that the
+bubble routes refuse anyone but the owner's extension on this computer. It
+needs Electron (`npm install` fetches it). `xcompmgr`, `xdotool` and
+`x11-utils` are used when installed and their checks skipped otherwise.
+
+```bash
+xvfb-run -a node test/first-run.mjs
+```
+
+walks a new user from creating the account to connecting the extension and
+counts the clicks.
+
+Last results: server 594 checks passed with the real models
+(558 with `TAPECAST_AI=0`); extension 237 (238 with `ALL_SITES=1`); desktop
+bubble 40; first run 7. All on Linux in Chromium only; Windows, macOS and Edge
+were not tested.
 
 ## Limits
 
 - When recording a window or the whole screen, the page tools (pen, blur,
-  click rings) only work on web pages in Chrome. The camera floats over other
-  apps only when the whole screen is shared (Chrome 116 or newer; without it,
-  or if a policy turns it off, it stays in browser tabs and the popup says so).
-  For one tab or window it stays on Chrome tabs, so it is not in a recording of
-  another app's window. Chrome needs a click in the recorder tab to open the
-  floating window, and again to reopen it. It is a square window with Chrome's
-  title bar; only dragging its edge resizes it, and the bubble size setting is
-  not offered while the camera floats. It was tested on Linux only, and picking
-  a single window in the share picker was not tested.
+  click rings) only work on web pages in the browser. The camera floats over
+  other apps only when the whole screen is shared. For one tab or window it
+  stays on browser tabs, so it is not in a recording of another app's window.
+- The round bubble was tested on Linux only. On Windows and macOS its
+  transparency, click-through, staying on top and keeping out of Alt+Tab follow
+  Electron's documentation but were not run. It stays above maximised and
+  borderless full-screen apps, but not above games in exclusive full screen,
+  and another always-on-top window (a slide show) may cover it. The bubble
+  cannot take the keyboard, so its controls are mouse only (the Alt+Shift
+  shortcuts work). It is sized with S/M/L, not by dragging. The first
+  whole-screen recording on a slow computer can wait up to 10 seconds for the
+  bubble's camera. The camera is matched to the one chosen in the browser by
+  its name. On macOS the camera prompt names "Electron", and the task manager
+  shows "electron" on every system. The helper adds about 100 MB to download
+  (about 250 MB on disk). On Linux it runs as an X11 window: on Wayland it needs
+  XWayland and is not offered without it, and without a desktop compositor its
+  corners show black.
+- The square browser window (the opt-in fallback) has the browser's title bar;
+  only dragging its edge resizes it, and it needs a click in the recorder tab
+  to open.
+- Connecting without typing works only when the server is reached as
+  `localhost` or `127.0.0.1`; otherwise sign in from the extension's Settings.
 - The bubble, the toolbar and the page tools are part of the page, so a tab
   recording shows them. Camera-only recordings have no page tools. Speaker
   notes are never in a tab recording, but are in a window or screen recording
@@ -430,8 +491,8 @@ Last results: server 580 checks passed with the real models
 - After a crash, the next start stops ffmpeg runs the server left behind. This
   uses `ps`; on Windows a leftover ffmpeg runs to its end, harmlessly.
 - Each library list shows at most 500 videos.
-- Not built yet: single sign-on, roles beyond owner and member, desktop and
-  mobile apps. See the comparison in [docs/server.md](docs/server.md).
+- Not built yet: single sign-on, roles beyond owner and member, a full desktop
+  recorder app and mobile apps. See the comparison in [docs/server.md](docs/server.md).
 
 ## Third-party code
 
@@ -451,28 +512,35 @@ Last results: server 580 checks passed with the real models
 extension/                       the Chrome extension (no build step)
   background/service-worker.js   session state, tab and overlay orchestration
   recorder/                      the pinned tab: capture, mixing, MediaRecorder
-  recorder/float.js              the window that floats camera and controls
+  recorder/desktop.js            talks to the round bubble through the server
+  recorder/float.js              the opt-in square floating browser window
   content/overlay.js             camera bubble, countdown, toolbar (injected)
   content/tools.js               pen, click rings, page blur
   camera/                        the bubble's camera frame
   notes/                         speaker notes window
-  popup/  setup/  options/       start form, permissions, server sign-in
+  popup/  setup/  options/       start form, permissions, connecting, sign-in
+  lib/server.js                  finds the local server and connects to it
   viewer/                        the extension's own library
   lib/background-blur.js         camera background blur
   lib/                           WebM header fix, IndexedDB storage, uploader
   vendor/mediapipe/              third-party blur engine and model
-launch.mjs                       what the Start Tapecast files run
+launch.mjs                       what the Start files run
+desktop/                         the round camera bubble (Electron helper)
 server/
   server.mjs                     routes
   lib/                           accounts, database, jobs, ffmpeg, edits,
                                  views, comments, sharing, folders, documents
   lib/uploads.mjs                checks on uploaded video files
   lib/workspace.mjs              workspace name, logo, colour and defaults
+  lib/bubble.mjs                 starts and talks to the bubble helper
+  lib/pairing.mjs                connecting the extension without typing
   ai/worker.mjs                  speech and language models, in their own process
   web/                           the pages people use
   web/upload.js                  uploading files from the library page
 test/server.mjs                  server test
 test/e2e.mjs                     extension test
+test/desktop.mjs                 round bubble test
+test/first-run.mjs               a new user's first steps, with click counts
 test/assets/                     test clips, a 0.2.0 data folder, a portrait
 docs/                            how Loom's extension works; how this server works
 ```

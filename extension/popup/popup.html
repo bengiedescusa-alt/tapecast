@@ -2,13 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Tapecast</title>
+    <title>Record</title>
     <link rel="stylesheet" href="../lib/ui.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header>
-      <div class="brand"><img src="../icons/icon-48.png" alt="" />Tapecast</div>
       <nav>
         <a id="library" href="../viewer/viewer.html" target="_blank">Library</a>
         <a id="options" href="../options/options.html" target="_blank">Settings</a>
@@ -16,6 +15,11 @@
     </header>
 
     <p class="notice error" id="error" role="alert" hidden></p>
+
+    <div class="notice" id="connect-box" hidden>
+      <p id="connect-text"></p>
+      <button class="btn" type="button" id="connect">Connect</button>
+    </div>
 
     <form id="idle" hidden>
       <fieldset class="segmented" id="mode">
@@ -101,7 +105,7 @@
         <label><input type="radio" name="background" value="light" /><span>Light blur</span></label>
         <label><input type="radio" name="background" value="strong" /><span>Strong blur</span></label>
       </fieldset>
-      <p class="muted hint">The blur is worked out on this computer. Nothing is sent anywhere.</p>
+      <p class="muted hint">Done on this computer. Nothing is sent anywhere.</p>
 
       <fieldset class="segmented" id="size-field">
         <legend>Camera bubble size</legend>
@@ -120,8 +124,13 @@
       <label class="check"><input type="checkbox" id="mirror" />Mirror my camera</label>
       <p class="muted hint">A camera-only video is saved unmirrored either way.</p>
 
-      <label class="check" id="float-field"><input type="checkbox" id="float-over-apps" aria-describedby="float-hint" />Float the camera over other apps when sharing the whole screen</label>
-      <p class="muted hint" id="float-hint"></p>
+      <fieldset class="checks" id="float-field">
+        <legend>When sharing the whole screen</legend>
+        <label class="check"><input type="checkbox" id="float-over-apps" aria-describedby="float-hint" />Float my camera over other apps</label>
+        <p class="muted hint" id="float-hint">In a round bubble, from the server on this computer.</p>
+        <label class="check"><input type="checkbox" id="float-window" aria-describedby="float-window-hint" />Without it, use a square browser window</label>
+        <p class="muted hint" id="float-window-hint"></p>
+      </fieldset>
 
       <fieldset class="checks">
         <legend>Microphone</legend>

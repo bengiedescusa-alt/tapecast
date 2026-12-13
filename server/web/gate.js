@@ -81,7 +81,7 @@ function passwordForm(id, onOpen) {
 export function showGate(box, { id, access, me, onOpen, watchUrl }) {
   const next = encodeURIComponent(location.pathname + location.search);
   // An embedded player cannot sign anyone in: the browser keeps its sign-in away from other websites.
-  const elsewhere = watchUrl && el('a', { class: 'btn', href: watchUrl, target: '_blank', rel: 'noopener', text: 'Open on Tapecast' });
+  const elsewhere = watchUrl && el('a', { class: 'btn', href: watchUrl, target: '_blank', rel: 'noopener', text: 'Open the video page' });
   const signIn = elsewhere || el('a', { class: 'btn primary', href: `/login?next=${next}`, text: 'Sign in' });
   let parts = [];
   let focus = null;

@@ -160,7 +160,8 @@ export async function oembed(url, base, findVideo) {
   const body = {
     version: '1.0',
     type: 'video',
-    provider_name: current().name,
+    // Named only when the workspace has a name of its own.
+    ...(current().name && { provider_name: current().name }),
     provider_url: base,
     html: embedHtml(base, video, size, open ? video.title : ''),
     width: size.width,

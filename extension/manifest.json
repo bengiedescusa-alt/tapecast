@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Tapecast – Screen & Camera Recorder",
-  "short_name": "Tapecast",
-  "version": "0.3.0",
-  "description": "Record your tab, window or screen with a camera bubble and microphone. Keep the video locally or share it from your own server.",
+  "name": "Recorder",
+  "short_name": "Recorder",
+  "version": "0.4.0",
+  "description": "Record your tab, window or screen with your camera and microphone. Keep the video on this computer or share it from your own server.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon-16.png",
@@ -12,7 +12,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Tapecast",
+    "default_title": "Record",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -25,32 +25,59 @@
     "service_worker": "background/service-worker.js",
     "type": "module"
   },
-  "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage", "tabCapture", "desktopCapture"],
-  "optional_host_permissions": ["<all_urls>"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "unlimitedStorage",
+    "tabCapture",
+    "desktopCapture"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
   "options_page": "options/options.html",
+  "externally_connectable": {
+    "matches": [
+      "http://localhost/*",
+      "http://127.0.0.1/*"
+    ]
+  },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
   "web_accessible_resources": [
     {
-      "resources": ["camera/camera.html"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "camera/camera.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "commands": {
     "_execute_action": {
-      "suggested_key": { "default": "Alt+Shift+R" }
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      }
     },
     "toggle-pause": {
-      "suggested_key": { "default": "Alt+Shift+P" },
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
       "description": "Pause or resume the recording"
     },
     "stop-recording": {
-      "suggested_key": { "default": "Alt+Shift+S" },
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
       "description": "Stop and save the recording"
     },
     "cancel-recording": {
-      "suggested_key": { "default": "Alt+Shift+X" },
+      "suggested_key": {
+        "default": "Alt+Shift+X"
+      },
       "description": "Cancel and discard the recording"
     },
     "toggle-drawing": {

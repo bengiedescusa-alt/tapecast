@@ -556,7 +556,7 @@ function showRefusal({ access, me }) {
   video.pause();
   if ($('share-dialog').open) $('share-dialog').close();
   $('watch').hidden = true;
-  document.title = workspaceName();
+  document.title = workspaceName() || 'Video';
   showGate($('gate'), { id, access, me, onOpen: refresh });
   showSignedIn(me);
 }

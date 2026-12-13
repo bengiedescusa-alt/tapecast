@@ -51,8 +51,11 @@ export function el(tag, props = {}, ...children) {
 
 export const $ = (id) => document.getElementById(id);
 
-/** The workspace's name, which the server puts into every page. */
-export const workspaceName = () => document.querySelector('meta[name="application-name"]')?.content || 'Tapecast';
+/** The workspace's name, which the server puts into every page; '' when it has none. */
+export const workspaceName = () => document.querySelector('meta[name="application-name"]')?.content || '';
+
+/** A page title, ending with the workspace's name when it has one. */
+export const pageTitle = (text, name = workspaceName()) => (name ? `${text} · ${name}` : text);
 
 export function clock(seconds) {
   const total = Math.max(0, Math.floor(seconds));
@@ -131,6 +134,16 @@ export async function requireSignIn() {
     return new Promise(() => {});
   }
   return state.user;
+}
+
+/** A button that copies what `read()` gives, and says for a moment whether it worked. */
+export function copyButton(button, read) {
+  button.addEventListener('click', async () => {
+    const ok = await copyText(read());
+    const label = button.textContent;
+    button.textContent = ok ? 'Copied' : 'Copy failed';
+    setTimeout(() => (button.textContent = label), 1500);
+  });
 }
 
 export async function copyText(text) {

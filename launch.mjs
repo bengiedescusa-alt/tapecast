@@ -1,4 +1,4 @@
-// Starts Tapecast for someone who double-clicked "Start Tapecast": checks Node,
+// Starts the server for someone who double-clicked a Start file: checks Node,
 // installs what is missing, starts the server and opens it in the browser.
 // Plain `npm start` does the same without the installing and opening.
 import { spawn, spawnSync } from 'node:child_process';
@@ -23,8 +23,8 @@ function open(url) {
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < NEEDED[0] || (major === NEEDED[0] && minor < NEEDED[1])) {
-  console.log(`Tapecast needs Node.js ${NEEDED.join('.')} or newer; this computer has ${process.versions.node}.`);
-  console.log(`Install the current "LTS" version from ${DOWNLOAD}, then start Tapecast again.`);
+  console.log(`The recorder needs Node.js ${NEEDED.join('.')} or newer; this computer has ${process.versions.node}.`);
+  console.log(`Install the current "LTS" version from ${DOWNLOAD}, then double-click Start again.`);
   open(DOWNLOAD);
   process.exit(1);
 }
@@ -33,7 +33,7 @@ if (major < NEEDED[0] || (major === NEEDED[0] && minor < NEEDED[1])) {
 const stamp = path.join(ROOT, 'node_modules', '.package-lock.json');
 const lock = path.join(ROOT, 'package-lock.json');
 if (!existsSync(stamp) || statSync(lock).mtimeMs > statSync(stamp).mtimeMs) {
-  console.log('Installing what Tapecast needs (first start only; a few minutes)...\n');
+  console.log('Installing what the recorder needs (first start only; a few minutes)...\n');
   const result = spawnSync(windows ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], { cwd: ROOT, stdio: 'inherit', shell: windows });
   if (result.status !== 0) {
     console.log('\nInstalling failed (see above). Check the internet connection and try again.');
@@ -42,12 +42,23 @@ if (!existsSync(stamp) || statSync(lock).mtimeMs > statSync(stamp).mtimeMs) {
   console.log('');
 }
 
+// The camera bubble over other apps (Electron) is an optional part. npm leaves
+// its program to be fetched on first use; that is done here, once, so the first
+// recording does not wait for it. If it fails, everything else still works.
+const electron = path.join(ROOT, 'node_modules', 'electron');
+if (existsSync(path.join(electron, 'install.js')) && !existsSync(path.join(electron, 'path.txt'))) {
+  console.log('Getting the camera bubble for screen recordings ready (about 100 MB, once)...');
+  const got = spawnSync(process.execPath, [path.join(electron, 'install.js')], { cwd: ROOT, stdio: 'inherit' });
+  if (got.status !== 0) console.log('The camera bubble could not be downloaded. Recording still works; the camera stays in the browser.');
+  console.log('');
+}
+
 const port = Number(process.env.PORT) || 8787;
 const local = `http://localhost:${port}`;
 try {
   const health = await fetch(`${local}/api/health`, { signal: AbortSignal.timeout(1500) });
   if (health.ok) {
-    console.log(`Tapecast is already running at ${local}. Opening it.`);
+    console.log(`The recorder is already running at ${local}. Opening it.`);
     open(local);
     process.exit(0);
   }
@@ -72,7 +83,7 @@ setTimeout(() => {
 }, 1500);
 setTimeout(() => {
   if (!buffered.includes('Tapecast is running')) return;
-  console.log('\nLeave this window open while you record and share. Close it, or press Ctrl+C, to stop Tapecast.');
+  console.log('\nLeave this window open while you record and share. Close it, or press Ctrl+C, to stop the recorder.');
 }, 1600);
 
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.kill(signal));

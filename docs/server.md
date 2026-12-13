@@ -125,6 +125,29 @@ the same words at the same moments (within 0.3 s).
   line. Other video password tries are paced per video like sign-ins.
 - Sign-in, password tries, comments, reactions, button clicks, viewing reports,
   combines and document requests are rate limited.
+- **Connecting the extension without typing.** The extension opens
+  `/connect?ext=<extension id>&state=<random>`; a browser that is not signed in
+  goes through sign-in first. **Connect this extension** asks `POST /api/pair`
+  (session cookie, same-origin only) for a code bound to that extension id,
+  single use and valid for 2 minutes. The page hands it to the extension
+  through `externally_connectable`, which the manifest allows only from
+  `localhost` and `127.0.0.1`. The extension accepts it only from the server
+  address it chose, with its own `state`, within 10 minutes and once, and
+  trades it at `POST /api/pair/exchange`, which requires the Origin
+  `chrome-extension://<that id>`. A wrong try uses the code up, and only misses
+  count towards that route's limit, so others' junk cannot block a right code.
+  A failed exchange can be tried again from the `/connect` page with a new code.
+  The result is the same token a name-and-password sign-in gives.
+- **The bubble routes** (`/api/bubble…`) start a program on the server's
+  computer, so all of these must hold: the request arrives on a loopback
+  socket, its Host is `localhost`, `127.0.0.1` or `[::1]`, it carries no proxy
+  headers (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `CF-Connecting-IP`), it
+  carries the extension's Bearer token (not a browser cookie, even sent as a
+  token), the token is the owner's, and the Origin is absent or a
+  `chrome-extension://` origin. Bodies are capped at 4 KB, and checks, opens and
+  updates are rate limited; for the check, only refused requests count towards
+  the shared limit, and the owner's own checks have their own. The extension uses these routes only when its
+  server address is `localhost`, `127.0.0.1` or `[::1]`.
 - **Who can watch** is per video: `link` (anyone with the link; ids are 128
   random bits), `members`, `password` or `private`. The owner can always watch,
   and any signed-in member can watch a video listed in the team library. The
@@ -160,6 +183,44 @@ the content policy allows no inline styles. The logo is redrawn by ffmpeg into
 `DATA_DIR/brand/logo.png` and served at `/assets/logo.png?v=<revision>`.
 Versioned addresses are cached for a year.
 
+The name is empty by default (a stored "Tapecast" from an older version is read
+as empty). With no name and no logo, the header shows a plain mark, page
+titles carry no product name, a protected video's title is "Video", the
+embedded player shows no brand and oEmbed has no `provider_name`.
+
+## The camera bubble over other apps
+
+`server/lib/bubble.mjs` starts the Electron helper in `desktop/` only when a
+recording asks for it, with fixed arguments and no shell, and talks to it over
+Node's child-process channel (no network port). The helper shows one
+frameless, transparent window that never takes the keyboard, stays on top at
+the `screen-saver` level on all workspaces, and is cut to the bubble's shape on
+Linux or ignores the mouse outside the bubble on Windows and macOS. Its page and
+the blur engine come from a `tapecast://` scheme that serves a fixed list of
+files; every other request is cancelled, spell-check downloads are off, and
+only that page may use the camera. Its place is kept in
+`DATA_DIR/desktop/place.json`. On Linux it starts with `--ozone-platform=x11`
+(through XWayland on a Wayland desktop) and is not offered on Wayland without
+XWayland. After two failed starts it is held back for five minutes.
+
+The recorder tab asks `GET /api/bubble` whether it is available, then opens it
+hidden with `POST /api/bubble`, a request that stays open and streams lines of
+JSON back (camera live or failed, button presses, closed). Recording state and
+settings go to `POST /api/bubble/:id`. When the whole screen is shared the
+bubble is shown, and the camera leaves the page only once the bubble's camera is
+live; if that takes more than 10 s the bubble is closed and the camera stays on
+the page. For one tab or window the bubble is closed and the camera stays on
+the page. The helper closes with all its
+processes when that request ends (stop, cancel, failure, the recorder tab
+closing), when another recording opens a bubble, when the server stops, and
+when the server is killed (the helper sees its channel drop). If it dies or
+its camera fails mid-recording, the camera comes back to the page with a note.
+
+Electron fetches its program (about 100 MB) on first use; `launch.mjs` fetches
+it right after `npm install`, and the server starts the same download in the
+background at start-up. If it is missing the server says so and the camera
+stays in the browser. `TAPECAST_DESKTOP_BUBBLE=0` turns the helper off.
+
 ## Database upgrades
 
 `server/lib/db.mjs` upgrades the database in steps recorded in
@@ -182,7 +243,10 @@ All answers are JSON. Signed-in routes take the session cookie or
 | `GET /api/invites/:code`, `POST /api/invites`, `POST /api/join` | Invite links |
 | `GET /api/me`, `PATCH /api/me`, `POST /api/me/password` | Your account; `teamDefault` setting |
 | `GET /api/members`, `DELETE /api/members/:id` | People (removing is owner only) |
-| `GET /api/system` | Which AI parts are available |
+| `GET /api/system` | Which AI parts are available; for the owner also `extensionFolder` and `desktopBubble: { available, reason, lastError }` |
+| `GET /api/me` → `extension.connected` | Whether an extension is connected to this account |
+| `POST /api/pair`, `POST /api/pair/exchange` | Connect the extension without typing (see Accounts and access) |
+| `GET /api/bubble`, `POST /api/bubble`, `POST /api/bubble/:id` | Whether the bubble is available; open it (a streamed answer of JSON lines); send it state and settings. Owner's extension on this computer only |
 | `GET`/`PATCH /api/workspace`, `PUT`/`DELETE /api/workspace/logo` | Workspace name, colour, logo, defaults (changes are owner only) |
 | `/assets/brand.css`, `/assets/logo.png` | The workspace colour and logo |
 | `GET /api/videos?q=&scope=mine\|team&folder=&sort=` | Library lists |
@@ -206,7 +270,7 @@ All answers are JSON. Signed-in routes take the session cookie or
 | `GET /api/watch/:id/documents` | Documents this viewer may read |
 | `GET /api/oembed?url=&format=json` | oEmbed |
 | `/media/:id/video.mp4`, `source.webm`, `thumb.jpg`, `captions.vtt`, `transcript.txt`, `transcript.srt`, `download` | Files, under the same access rule |
-| `/`, `/login`, `/setup`, `/join/:code`, `/settings`, `/activity`, `/v/:id`, `/embed/:id` | Pages |
+| `/`, `/login`, `/setup`, `/join/:code`, `/settings`, `/activity`, `/connect`, `/v/:id`, `/embed/:id` | Pages |
 
 ## Compared with Loom's paid plans
 
@@ -235,5 +299,5 @@ All answers are JSON. Signed-in routes take the session cookie or
 | Shared team library, folders | Yes; folders are per person |
 | Roles beyond owner and member | Not yet |
 | SSO, SCIM, audit log | Not yet |
-| Camera bubble over other apps | Yes, when sharing the whole screen, in a window Chrome keeps on top (one click to open) |
+| Camera bubble over other apps | Yes: a round, frameless bubble above every app when the whole screen is shared (a helper app the server starts on the same computer) |
 | Desktop and mobile apps, meeting recording | Needs separate apps, not an extension |

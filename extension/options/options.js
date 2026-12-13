@@ -1,4 +1,5 @@
 import { loadSettings, saveSettings } from '../lib/common.js';
+import { connectTo, findLocalServer, shortAddress } from '../lib/server.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,12 +14,23 @@ async function render() {
   $('signed-in').hidden = !signedIn;
   $('sign-in').hidden = signedIn;
   if (signedIn) {
-    $('account').textContent = `Signed in to ${settings.serverUrl}${settings.serverUser ? ` as ${settings.serverUser}` : ''}.`;
+    $('account').textContent = `Signed in to ${shortAddress(settings.serverUrl)}${settings.serverUser ? ` as ${settings.serverUser}` : ''}.`;
     $('open-library').href = `${settings.serverUrl}/`;
-  } else {
-    $('url').value = settings.serverUrl || '';
+    return;
+  }
+  $('url').value = settings.serverUrl || '';
+  // A server on this computer is connected with one click, and a confirmation on its own page.
+  const found = await findLocalServer();
+  $('local').hidden = !found;
+  $('or-sign-in').hidden = !found;
+  if (found) {
+    $('connect-local').textContent = `Connect to the server on this computer (${shortAddress(found)})`;
+    $('connect-local').onclick = () => connectTo(found);
+    if (!$('url').value) $('url').value = found;
   }
 }
+
+chrome.storage.onChanged.addListener((changes, area) => area === 'local' && changes.settings && render());
 
 $('sign-in').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -44,7 +56,7 @@ $('sign-in').addEventListener('submit', async (event) => {
     await render();
     show($('result'), 'Signed in', 'ok');
   } catch {
-    show(status, 'Could not reach a Tapecast server at that address.', 'bad');
+    show(status, 'Could not reach a video server at that address.', 'bad');
   } finally {
     $('submit').disabled = false;
   }
@@ -83,7 +95,7 @@ $('signout').addEventListener('click', async () => {
 async function renderShortcuts() {
   const rows = [];
   for (const command of await chrome.commands.getAll()) {
-    const name = command.name === '_execute_action' ? 'Open Tapecast' : command.description;
+    const name = command.name === '_execute_action' ? 'Open the recorder' : command.description;
     const keys = document.createElement('dd');
     if (command.shortcut) keys.append(Object.assign(document.createElement('code'), { textContent: command.shortcut }));
     else keys.textContent = 'Not set';

@@ -1,7 +1,7 @@
 {
   "name": "tapecast",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Screen and camera recorder extension with a self-hosted server: share links, MP4, transcripts, AI titles, summaries and chapters, all on your own computer.",
   "scripts": {
@@ -18,6 +18,7 @@
     "node-llama-cpp": "^3.22.4"
   },
   "optionalDependencies": {
+    "electron": "^45.7.0",
     "ffmpeg-static": "^5.3.0"
   }
 }

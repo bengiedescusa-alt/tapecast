@@ -1,6 +1,7 @@
 import { showActivityLink } from './activity.js';
 import { textOn } from './colors.js';
-import { $, api, copyText, el, requireSignIn, setState } from './common.js';
+import { $, api, copyButton, el, pageTitle, requireSignIn, setState } from './common.js';
+import { showExtension } from './start.js';
 import { languageName } from './languages.js';
 
 const user = await requireSignIn();
@@ -11,16 +12,8 @@ $('signout').addEventListener('click', async () => {
   location.replace('/login');
 });
 
-function copyButton(button, read) {
-  button.addEventListener('click', async () => {
-    const ok = await copyText(read());
-    const label = button.textContent;
-    button.textContent = ok ? 'Copied' : 'Copy failed';
-    setTimeout(() => (button.textContent = label), 1500);
-  });
-}
-
 $('address').value = location.origin;
+showExtension($('extension-state'));
 copyButton($('copy-address'), () => $('address').value);
 copyButton($('copy-invite'), () => $('invite-link').value);
 
@@ -55,10 +48,12 @@ let accent = null; // the colour chosen in the form; null for the standard one
 function showBrand(space) {
   document.querySelector('link[href^="/assets/brand.css"]').href = space.stylesheet;
   document.querySelector('meta[name="application-name"]').content = space.name;
-  document.title = `Settings · ${space.name}`;
+  document.title = pageTitle('Settings', space.name);
+  // The same as the server puts in every page: the logo, the name, or a plain icon.
   const brand = document.querySelector('.top .brand');
-  if (space.logo) brand.replaceChildren(el('img', { class: 'logo', src: space.logo, alt: space.name }));
-  else brand.replaceChildren(el('img', { src: '/assets/icon.png', alt: '' }), space.name);
+  if (space.logo) brand.replaceChildren(el('img', { class: 'logo', src: space.logo, alt: space.name || 'Home' }));
+  else if (space.name) brand.replaceChildren(el('img', { src: '/assets/icon.png', alt: '' }), space.name);
+  else brand.replaceChildren(el('img', { src: '/assets/icon.png', alt: 'Home' }));
   $('ws-logo').hidden = !space.logo;
   if (space.logo) $('ws-logo').src = space.logo;
   $('ws-logo-none').hidden = !!space.logo;
@@ -219,5 +214,9 @@ if (user.role === 'owner') {
       system.language ? `On, ${system.languageModel}` : system.aiEnabled ? 'Off: the language model package is not installed' : 'Turned off',
     ),
     ...fact('Where AI runs', 'On this computer. Nothing is sent to an outside service.'),
+    ...fact(
+      'Camera over other apps',
+      system.desktopBubble.available ? 'On, as a round bubble when the whole screen is shared' : `Off: ${system.desktopBubble.reason}${system.desktopBubble.lastError ? ` (${system.desktopBubble.lastError})` : ''}`,
+    ),
   );
 }

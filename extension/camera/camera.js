@@ -108,7 +108,7 @@ async function openCamera() {
     message.hidden = false;
     message.textContent =
       error && error.name === 'NotAllowedError'
-        ? 'Camera is blocked here. Allow it in Tapecast setup, or this site forbids cameras.'
+        ? 'Camera is blocked here. Allow it on the extension’s setup page, or this site forbids cameras.'
         : 'Camera unavailable';
     return false;
   }

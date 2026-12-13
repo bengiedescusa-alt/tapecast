@@ -13,6 +13,7 @@ import { pipeline } from 'node:stream/promises';
 import { setWebmDuration } from '../extension/lib/webm.js';
 import * as access from './lib/access.mjs';
 import * as auth from './lib/auth.mjs';
+import * as bubble from './lib/bubble.mjs';
 import * as combine from './lib/combine.mjs';
 import { SETTINGS as COMMENT_SETTINGS } from './lib/comments.mjs';
 import * as config from './lib/config.mjs';
@@ -26,6 +27,7 @@ import { API_HEADERS, EMBED_HEADERS, HttpError, PAGE_HEADERS, escapeHtml, readBo
 import * as jobs from './lib/jobs.mjs';
 import * as library from './lib/library.mjs';
 import { stopLeftovers } from './lib/media.mjs';
+import * as pairing from './lib/pairing.mjs';
 import * as sharing from './lib/sharing.mjs';
 import { cleanText, cleanTitle } from './lib/text.mjs';
 import * as thumbnails from './lib/thumbnails.mjs';
@@ -44,6 +46,7 @@ await fs.mkdir(config.VIDEOS_DIR, { recursive: true });
 // Before any work is picked up again: what a crash left running would write into the same videos.
 await stopLeftovers();
 await jobs.detectCapabilities();
+bubble.prepare();
 
 // ---------------------------------------------------------------- helpers ---
 
@@ -228,6 +231,10 @@ async function api(req, res, url, parts) {
     return ok({ user: auth.publicUser(user) }, 201, { 'Set-Cookie': signedIn(req, user) });
   }
 
+  // The extension's own routes, which check who asks themselves: connecting it, and its camera bubble.
+  if (parts[1] === 'pair') return answer(await pairing.route(req, parts.slice(2)));
+  if (parts[1] === 'bubble') return bubble.route(req, res, parts.slice(2));
+
   if (route === 'GET /oembed') return answer(await sharing.oembed(url, baseUrl(req), findVideo));
 
   if (parts[1] === 'watch' && parts.length >= 3) {
@@ -262,7 +269,7 @@ async function api(req, res, url, parts) {
   const user = auth.requireUser(req);
   const isOwner = user.role === 'owner';
 
-  if (route === 'GET /me') return ok({ user: auth.publicUser(user), settings: library.settingsOf(user) });
+  if (route === 'GET /me') return ok({ user: auth.publicUser(user), settings: library.settingsOf(user), extension: auth.extensionStatus(user) });
   if (route === 'PATCH /me') return ok({ settings: library.changeSettings(user, await readJson(req)) });
 
   if (route === 'POST /me/password') {
@@ -312,6 +319,8 @@ async function api(req, res, url, parts) {
       languageModel: config.LLM_MODEL,
       shareBase: baseUrl(req),
       publicUrlSet: !!config.PUBLIC_URL,
+      // Where things are on this computer, for its owner only.
+      ...(isOwner && { extensionFolder: path.resolve(config.SERVER_DIR, '../extension'), desktopBubble: { ...bubble.availability(), lastError: bubble.lastFailure() } }),
     });
   }
 
@@ -463,7 +472,9 @@ async function api(req, res, url, parts) {
 
 // ------------------------------------------------------------------- pages ---
 
-const PAGES = { '/': 'library.html', '/login': 'auth.html', '/setup': 'auth.html', '/settings': 'settings.html', '/activity': 'activity.html' };
+const PAGES = {
+  '/': 'library.html', '/login': 'auth.html', '/setup': 'auth.html', '/settings': 'settings.html', '/activity': 'activity.html', '/connect': 'connect.html',
+};
 const ASSET = /^[a-z0-9-]+\.(css|js|svg|png)$/;
 
 async function page(res, method, name, replacements = {}, headers = PAGE_HEADERS) {
@@ -502,12 +513,12 @@ async function routeRequest(req, res) {
   // Both pages are the same for every visitor, so they only name a video that anyone with the link can watch.
   if (parts[0] === 'v' && parts.length === 2) {
     const head = sharing.pageHead(findVideo(parts[1]), baseUrl(req));
-    return page(res, method, 'watch.html', { __TITLE__: escapeHtml(head.title || workspace.current().name), __HEAD__: head.tags });
+    return page(res, method, 'watch.html', { __TITLE__: escapeHtml(head.title || workspace.current().name || 'Video'), __HEAD__: head.tags });
   }
 
   if (parts[0] === 'embed' && parts.length === 2) {
     const head = sharing.pageHead(findVideo(parts[1]), baseUrl(req));
-    return page(res, method, 'embed.html', { __TITLE__: escapeHtml(head.title || workspace.current().name) }, EMBED_HEADERS);
+    return page(res, method, 'embed.html', { __TITLE__: escapeHtml(head.title || workspace.current().name || 'Video') }, EMBED_HEADERS);
   }
 
   if (parts[0] === 'join' && parts.length === 2) return page(res, method, 'auth.html');
@@ -556,6 +567,7 @@ server.listen(config.PORT, config.HOST, () => {
 
 function shutdown() {
   jobs.stop();
+  bubble.closeAll();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref();
 }

@@ -9,6 +9,7 @@ import { createBlurredTrack } from '../lib/background-blur.js';
 import * as db from '../lib/db.js';
 import { setWebmDuration } from '../lib/webm.js';
 import { Uploader, describeUploadError } from '../lib/uploader.js';
+import { desktopBubbleCheck, openDesktopBubble } from './desktop.js';
 import { openFloat } from './float.js';
 
 const TIMESLICE_MS = 3000; // one chunk on disk (and uploaded) every 3 s
@@ -19,10 +20,15 @@ const KEYFRAME_INTERVAL_MS = 4000;
 const AUDIO_BITS_PER_SECOND = 128_000;
 const BLUR_UNAVAILABLE = 'Background blur could not start, so the camera is recorded as it is.';
 const HINT = 'This tab does the recording. Keep it open until you stop.';
+// How long a recording waits for the camera to show in the bubble over other apps; then it starts with the camera on the pages.
+const DESKTOP_WAIT_MS = 10_000;
+const DESKTOP_SLOW = 'The camera bubble took too long to start.';
 const FLOAT_UNSUPPORTED = 'This browser cannot show a window over other apps, so the camera and controls stay in browser tabs.';
 const FLOAT_REFUSED = 'Chrome did not open the floating window, so the camera and controls stay in browser tabs.';
 const CAMERA_ON_PAGES = 'A floating window is only in the video when you share your whole screen. You are sharing one tab or window, so the camera bubble stays on your Chrome tabs and the floating window has the controls only. The camera is not in a recording of another app’s window.';
 const CAMERA_AWAY = 'You are sharing one tab or window, so your camera is on your Chrome tabs instead.';
+const CAMERA_IN_TABS = 'Your camera bubble stays on your browser tabs, so it is in the video only while a browser tab is on screen.';
+const SQUARE_WINDOW = 'For a square window over other apps instead, turn on “Without it, use a square browser window” under Options in the popup.';
 // Upper width bound -> video bits per second.
 const VIDEO_BITRATES = {
   vp9: [[1280, 2_500_000], [1920, 4_500_000], [Infinity, 6_500_000]],
@@ -83,27 +89,39 @@ let ending = false;
 let closed = false;
 
 let floatWanted = false; // a window or screen recording whose camera and controls may float over other apps
-let floating = null; // the floating window while it is open
+// The round bubble over other apps that the server on this computer shows, while it is open, and whether it is on screen.
+let desktop = null;
+let desktopShown = false;
+let desktopWhy = ''; // why it cannot be used, when it cannot
+let desktopWaiter = null; // ends the wait for the camera to show in it
+let cameraLabel = ''; // the chosen camera's name, which is how the bubble finds the same camera
+let pipWanted = false; // the browser's own floating window is used instead
+let floating = null; // that window while it is open
 // A floating window is part of a whole-screen recording only. When one tab or
 // window is shared, the camera goes back to the pages, where a shared Chrome
 // tab or window shows it.
 let singleSurface = false;
 let choosing = false; // waiting for the click that lets Chrome open it
 let bubbleSize = 'm';
+let skipCountdown = null; // ends the countdown at once, while it runs
 
 function elapsed() {
   return elapsedBase + (runningSince ? Date.now() - runningSince : 0);
 }
 
 async function publish() {
-  const floatable = floatWanted && canFloat();
+  const floatable = pipWanted && canFloat();
   const patch = {
     status, elapsedBase, runningSince, countdownEndsAt, floatable, singleSurface,
-    floatOpen: !!floating, // the floating window is open
-    floating: !!floating && cameraFloats(), // and the camera is in it, not on the pages
+    floatOpen: !!floating, // the browser's floating window is open
+    desktop: desktopShown, // the bubble over other apps is on screen
+    floating: cameraElsewhere(), // and the camera is in one of them, not on the pages
   };
+  desktop?.update({ state: desktopState() });
   await send({ type: 'recorder:state', patch }).catch(() => {});
 }
+
+const TITLES = { preparing: 'Getting ready…', countdown: 'Starting…', finishing: 'Saving…', error: 'Recording stopped', idle: 'Recorder' };
 
 function render() {
   stage.dataset.status = status;
@@ -118,6 +136,9 @@ function render() {
   };
   ui.status.textContent = labels[status] || '';
   ui.timer.textContent = formatClock(elapsed());
+  // The tab's own title says only what it is doing.
+  const title = status === 'recording' ? `● Recording ${ui.timer.textContent}` : status === 'paused' ? `Paused ${ui.timer.textContent}` : TITLES[status] || 'Recorder';
+  if (document.title !== title) document.title = title;
   const live = status === 'recording' || status === 'paused';
   ui.pause.disabled = !live;
   ui.pause.textContent = status === 'paused' ? 'Resume' : 'Pause';
@@ -131,7 +152,7 @@ function render() {
   ui.timer.hidden = inactive || choosing;
   for (const button of [ui.pause, ui.stop, ui.restart]) button.hidden = inactive || choosing;
   ui.choose.hidden = !choosing;
-  ui.floatRow.hidden = !(floatWanted && canFloat() && !floating && (live || status === 'countdown'));
+  ui.floatRow.hidden = !(pipWanted && canFloat() && !floating && (live || status === 'countdown'));
   ui.look.hidden = inactive || status === 'finishing' || settings?.mode !== 'cam';
   showCameraEffects();
   floating?.render();
@@ -183,7 +204,7 @@ async function captureTab() {
   } catch (error) {
     throw new Error(
       /invoked|activeTab|cannot be captured/i.test(String(error?.message))
-        ? 'Chrome would not let this tab be captured. Open the tab you want, click the Tapecast button there and start again. Browser pages such as chrome:// and the Web Store cannot be recorded.'
+        ? 'Chrome would not let this tab be captured. Open the tab you want, click the extension’s button there and start again. Browser pages such as chrome:// and the Web Store cannot be recorded.'
         : `Could not capture the tab: ${error?.message || error}`,
     );
   }
@@ -259,7 +280,7 @@ async function captureMicrophone() {
   } catch (error) {
     note(
       error?.name === 'NotAllowedError'
-        ? 'Microphone access is not allowed, so this recording has no voice. Open Tapecast setup to allow it.'
+        ? 'Microphone access is not allowed, so this recording has no voice. Allow it on the extension’s setup page.'
         : 'The microphone could not be opened, so this recording has no voice.',
     );
     return null;
@@ -310,6 +331,7 @@ async function acquire() {
 
 function releaseMedia() {
   closeFloating();
+  closeDesktop();
   for (const stream of [displayStream, micStream, camStream, outputStream]) {
     stream?.getTracks().forEach((track) => track.stop());
   }
@@ -327,6 +349,11 @@ function cameraFloats() {
   return settings.mode === 'screen+cam' && !singleSurface;
 }
 
+/** The camera is above other apps, in the bubble or the browser's window, so the pages leave it alone. */
+function cameraElsewhere() {
+  return cameraFloats() && (!!floating || desktopShown);
+}
+
 /** What the camera and controls are called in this recording's float buttons and hints. */
 function floatingWhat() {
   return cameraFloats() ? 'camera' : 'controls';
@@ -334,19 +361,133 @@ function floatingWhat() {
 
 /**
  * Called once the user has chosen what to share. Only a whole screen includes
- * the floating window; for one tab or window the camera returns to the pages.
- * A browser that does not say what was shared is treated the same, so the
- * camera is never left out of a tab recording.
+ * what floats over other apps; for one tab or window the camera returns to
+ * the pages, where a shared tab or browser window shows it. A browser that
+ * does not say what was shared is treated the same, so the camera is never
+ * left out of a tab recording.
  */
-function adaptToSurface() {
+async function adaptToSurface() {
   const surface = displayStream?.getVideoTracks()[0]?.getSettings().displaySurface;
   stage.dataset.surface = surface || 'unknown';
-  if (!floatWanted || surface === 'monitor') return;
+  if (!floatWanted) return;
+  if (surface === 'monitor') {
+    if (desktop && (await showDesktop())) return;
+    // No bubble after all: the browser's own window, if the person wants it and was not asked yet (this tab is
+    // still in front, for the click Chrome needs), or else the pages.
+    if (!floating && !pipWanted && settings.floatWindow && canFloat()) {
+      pipWanted = true;
+      await chooseFloating(desktopWhy);
+    }
+    if (!floating && settings.mode === 'screen+cam') note(cameraInTabs());
+    return;
+  }
   singleSurface = true;
+  closeDesktop();
+  if (!pipWanted) return;
   ui.float.textContent = `Float ${floatingWhat()} over other apps`;
   if (settings.mode !== 'screen+cam') return;
   floating?.dropCamera(CAMERA_AWAY);
   note(CAMERA_ON_PAGES);
+}
+
+// ------------------------------------------------ the bubble over other apps ---
+
+/** Why the camera stays on the pages, and what else there is. */
+function cameraInTabs() {
+  const square = !settings.floatWindow && canFloat() ? SQUARE_WINDOW : '';
+  return [CAMERA_IN_TABS, desktopWhy, square].filter(Boolean).join(' ');
+}
+
+async function labelOf(camId) {
+  if (!camId || camId === 'default') return '';
+  const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  return devices.find((device) => device.deviceId === camId)?.label || '';
+}
+
+/** How the bubble looks: the camera as chosen in the popup and the page toolbar, or the controls alone. */
+async function desktopSettings() {
+  const [look, place] = await Promise.all([loadCamera(), loadBubble()]);
+  return { withCamera: settings.mode === 'screen+cam', size: place.size, shape: look.shape, background: look.background, mirror: look.mirror, cameraLabel };
+}
+
+const desktopState = () => ({ status, elapsedBase, runningSince, countdownEndsAt });
+
+/**
+ * Asks the server on this computer to get the bubble ready while the user
+ * chooses what to share, so it can show at once. Resolves with whether it can.
+ */
+async function prepareDesktop() {
+  const check = await desktopBubbleCheck(settings);
+  if (!check.available) {
+    desktopWhy = check.reason;
+    log('no bubble over other apps:', check.reason);
+    return false;
+  }
+  cameraLabel = await labelOf(settings.camId);
+  const look = await desktopSettings();
+  if (ending) return false; // cancelled while asking: nothing is started
+  desktop = openDesktopBubble(settings, { settings: look, state: desktopState() }, heardFromDesktop);
+  return true;
+}
+
+/**
+ * Shows the bubble once the whole screen is shared, and waits until it is up
+ * (with its camera live, when it has one). Only then is the camera taken off
+ * the pages, so no moment of the video is without it. Resolves with whether
+ * it came up; if not in time, it is closed.
+ */
+async function showDesktop() {
+  const answer = new Promise((resolve) => {
+    desktopWaiter = resolve;
+    setTimeout(() => resolve(false), DESKTOP_WAIT_MS);
+  });
+  desktop.update({ show: true, state: desktopState(), settings: await desktopSettings() });
+  const up = await answer;
+  desktopWaiter = null;
+  if (!up) {
+    if (desktop) desktopWhy = DESKTOP_SLOW;
+    closeDesktop();
+    return false;
+  }
+  desktopShown = true;
+  await publish();
+  return true;
+}
+
+function heardFromDesktop(event) {
+  const withCamera = settings.mode === 'screen+cam';
+  if (event.type === 'control') control(event.action);
+  else if ((event.type === 'camera' && event.state === 'live') || (event.type === 'shown' && !withCamera)) desktopWaiter?.(true);
+  else if (event.type === 'camera' && event.state === 'failed') {
+    desktopWhy = event.message;
+    desktopGone(`${event.message} Your camera is on your browser tabs instead.`);
+  } else if (event.type === 'closed') {
+    desktopWhy = event.reason; // said if the whole screen is shared without it
+    desktopGone(event.reason && `${event.reason} Your camera is back on your browser tabs.`);
+  }
+}
+
+function closeDesktop() {
+  desktop?.close();
+  desktop = null;
+  desktopShown = false;
+  desktopWaiter?.(false);
+}
+
+/**
+ * The bubble is gone while recording: the camera comes back to the pages, and
+ * the user is told why. If they asked for it, the browser's own window can
+ * then take the camera, from this tab's button or the popup.
+ */
+function desktopGone(message) {
+  if (!desktop) return;
+  const wasShown = desktopShown;
+  closeDesktop();
+  if (closed || ending || !wasShown) return;
+  pipWanted = settings.floatWindow && canFloat();
+  if (message && settings.mode === 'screen+cam') note(pipWanted ? `${message} Float camera over other apps puts it in a square window.` : `${message} ${SQUARE_WINDOW}`);
+  render();
+  publish();
 }
 
 /**
@@ -399,11 +540,12 @@ function closeFloating() {
  * Before the system picker: one click here lets Chrome open the floating
  * window, which then shows while the user chooses what to share.
  */
-function chooseFloating() {
+function chooseFloating(why = '') {
   const what = floatingWhat();
-  ui.hint.textContent = what === 'camera'
+  const ask = what === 'camera'
     ? 'When you share your whole screen, your camera can float over other apps, so it is in the video wherever you work. Chrome needs a click here to allow it.'
     : 'The recording controls can float over other apps, so you can pause or stop from anywhere. Chrome needs a click here to allow it.';
+  ui.hint.textContent = why ? `${why} ${ask}` : ask;
   ui.floatStart.textContent = `Float ${what} and continue`;
   ui.plainStart.textContent = `Keep ${what} in the browser`;
   choosing = true;
@@ -483,7 +625,19 @@ async function beginTake() {
   if (settings.countdown) {
     countdownEndsAt = Date.now() + COUNTDOWN_MS;
     await setStatus('countdown');
-    await new Promise((resolve) => setTimeout(resolve, COUNTDOWN_MS + COUNTDOWN_CLEAR_MS));
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, COUNTDOWN_MS + COUNTDOWN_CLEAR_MS);
+      // A click on the countdown starts at once, once the countdown is off the screen.
+      skipCountdown = () => {
+        skipCountdown = null;
+        clearTimeout(timer);
+        countdownEndsAt = Date.now();
+        render();
+        publish();
+        setTimeout(resolve, COUNTDOWN_CLEAR_MS);
+      };
+    });
+    skipCountdown = null;
     if (token !== takeToken || ending) return; // restarted or cancelled during the countdown
   }
   countdownEndsAt = null;
@@ -701,6 +855,8 @@ function control(action) {
       return cancel();
     case 'restart':
       return restart();
+    case 'skip-countdown':
+      return skipCountdown?.();
     default:
       return undefined;
   }
@@ -717,6 +873,8 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 ui.background.addEventListener('change', () => saveCamera({ background: ui.background.value }));
 ui.mirror.addEventListener('change', () => saveCamera({ mirror: ui.mirror.checked }));
 chrome.storage.onChanged.addListener((changes, area) => {
+  // The bubble over other apps follows every change of the camera's look and the bubble's size.
+  if (area === 'local' && desktop && (changes.camera || changes.bubble)) desktopSettings().then((next) => desktop?.update({ settings: next }));
   if (area !== 'local' || !changes.camera || settings?.mode !== 'cam') return;
   camera = { ...DEFAULT_CAMERA, ...changes.camera.newValue };
   showCamera();
@@ -725,6 +883,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 ui.float.addEventListener('click', () => openFloating());
+ui.countdown.addEventListener('click', () => control('skip-countdown'));
 ui.pause.addEventListener('click', () => control('toggle-pause'));
 ui.stop.addEventListener('click', () => control('stop'));
 // Restarting deletes the take so far, so the button asks for a second click.
@@ -756,7 +915,7 @@ async function main() {
   if (!session) {
     status = 'idle';
     render();
-    ui.hint.textContent = 'Start a recording from the Tapecast button in the toolbar.';
+    ui.hint.textContent = 'Start a recording from the extension’s button in the toolbar.';
     ui.cancel.textContent = 'Close';
     return;
   }
@@ -766,19 +925,24 @@ async function main() {
   bubbleSize = (await loadBubble()).size;
   ui.float.textContent = `Float ${floatingWhat()} over other apps`;
   render();
-  if (floatWanted && !canFloat()) note(FLOAT_UNSUPPORTED);
-  else if (floatWanted) await chooseFloating();
+  // The round bubble from the server on this computer, or else, if the user
+  // asked for it, the browser's own floating window, which needs a click first.
+  if (floatWanted && !(await prepareDesktop()) && !ending) {
+    pipWanted = settings.floatWindow;
+    if (pipWanted && !canFloat()) note(FLOAT_UNSUPPORTED);
+    else if (pipWanted) await chooseFloating();
+  }
   if (ending) return; // cancelled while choosing
   try {
     await acquire();
-    adaptToSurface();
+    await adaptToSurface();
     await beginTake();
   } catch (error) {
     if (error instanceof UserCanceled) return cancel('picker dismissed');
     const denied = error?.name === 'NotAllowedError';
     return fail(
       denied && settings.mode === 'cam'
-        ? 'Camera access is not allowed. Open Tapecast setup, allow the camera and try again.'
+        ? 'Camera access is not allowed. Allow the camera on the extension’s setup page and try again.'
         : error?.message || String(error),
     );
   }

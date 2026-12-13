@@ -1,43 +1,57 @@
-TAPECAST - HOW TO TRY IT
-========================
+HOW TO TRY IT
+=============
 
-You need: Google Chrome, and Node.js (free). If you don't have Node.js,
-install the "LTS" version from https://nodejs.org/en/download first.
+You need: Microsoft Edge or Google Chrome, and Node.js (free). If you don't
+have Node.js, install the "LTS" version from https://nodejs.org/en/download
+first.
 
 1. START THE SERVER
-   Mac:     double-click "Start Tapecast.command".
-            The first time, macOS may say it cannot check the file.
-            Then right-click it, choose Open, and press Open again.
-   Windows: double-click "Start Tapecast (Windows).bat".
+   Windows: double-click "Start (Windows).bat".
             If a blue "Windows protected your PC" box appears, click
             "More info", then "Run anyway".
+   Mac:     double-click "Start (Mac).command".
+            The first time, macOS may say it cannot check the file.
+            Then right-click it, choose Open, and press Open again.
 
-   A window opens. The first start installs what Tapecast needs
-   (a few minutes), then your browser opens the "create account" page.
-   Create your account there. Keep that window open while you use Tapecast;
-   closing it stops Tapecast.
+   A window opens. The first start installs everything (a few minutes,
+   including about 100 MB for the round camera bubble), then your browser
+   opens the "create account" page. Create your account there.
+   Keep that window open while you record; closing it stops the recorder.
 
-2. ADD THE EXTENSION TO CHROME
-   a. In Chrome, go to chrome://extensions
-   b. Turn on "Developer mode" (top right).
-   c. Click "Load unpacked" and choose the "extension" folder inside
-      this Tapecast folder.
-   d. A setup tab opens. Click "Allow camera and microphone".
-   e. Click the puzzle-piece icon in Chrome's toolbar and pin Tapecast.
+2. ADD THE EXTENSION
+   The page you land on shows a "Set up recording" card with Copy buttons.
+   a. Open the extensions page it names (edge://extensions in Edge,
+      chrome://extensions in Chrome).
+   b. Turn on "Developer mode".
+   c. Click "Load unpacked" and choose the "extension" folder inside this
+      folder (the card shows the full path). Choose "extension" itself,
+      not the folder above it.
 
-3. CONNECT THEM
-   Click the Tapecast button, open Settings, enter
-   http://localhost:8787 as the server address, and sign in with the
-   account you created in step 1.
+3. CONNECT (two clicks, nothing to type)
+   A setup tab opens by itself.
+   a. Click "Allow camera and microphone".
+   b. Click "Connect to the server on this computer", then
+      "Connect this extension" on the page that opens.
+   The card on the server page changes to "Extension connected".
 
 4. RECORD
-   Click the Tapecast button, choose what to record ("Window or screen"
-   then "Entire screen" for your whole screen), and press
-   Start recording. When you stop, the share link is ready.
+   Pin the extension from the puzzle-piece menu so its button stays in the
+   toolbar. Click it and press Enter. For your whole screen choose
+   "Window or screen", then "Entire screen": your camera then floats in a
+   round bubble above every app. Hover over the bubble for pause, restart
+   and delete; drag it anywhere. When you stop, the share link is ready.
+
+   Windows: if the bubble says the camera is blocked, open Settings >
+   Privacy & security > Camera and turn on "Let desktop apps access your
+   camera".
+
+   The browser shows "Recorder is sharing your screen" at the bottom while
+   you record a window or screen. That bar comes from the browser itself;
+   press "Hide" to tuck it away.
 
 The first recording also downloads the free AI models (about 2.7 GB) for
 transcripts and summaries, so its summary takes a while to appear.
 Everything stays on your computer. Links open only on this computer
 unless you follow "Sharing with people outside your computer" in README.md.
 
-Next time: just do step 1. The extension stays installed.
+Next time: just do step 1. The extension stays installed and connected.

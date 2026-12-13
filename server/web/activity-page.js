@@ -1,5 +1,5 @@
 // The Activity page: what happened on your videos and replies to your comments.
-import { $, ago, api, clock, el, requireSignIn, setState } from './common.js';
+import { $, ago, api, clock, el, pageTitle, requireSignIn, setState } from './common.js';
 
 const user = await requireSignIn();
 $('who').textContent = user.name;
@@ -54,7 +54,7 @@ async function load() {
   $('feed').replaceChildren(...items.map(row));
   $('empty').hidden = items.length > 0;
   $('read-all').hidden = unread === 0;
-  document.title = unread ? `Activity (${unread}) · Tapecast` : 'Activity · Tapecast';
+  document.title = pageTitle(unread ? `Activity (${unread})` : 'Activity');
   return items;
 }
 

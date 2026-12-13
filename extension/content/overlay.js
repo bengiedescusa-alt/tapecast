@@ -57,8 +57,9 @@
     .layer { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
     [hidden] { display: none !important; }
 
-    .countdown { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 11, 14, 0.5); }
+    .countdown { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: rgba(10, 11, 14, 0.5); pointer-events: auto; cursor: pointer; }
     .countdown span { color: #fff; font-size: 168px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.5); }
+    .countdown small { padding: 6px 12px; border-radius: 999px; background: rgba(17, 19, 24, 0.7); color: #f2f3f5; font: 600 14px/1.2 system-ui, sans-serif; }
 
     .ink { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
     .ink.drawing { pointer-events: auto; cursor: crosshair; }
@@ -86,6 +87,8 @@
 
     /* The tray sits beside the bar when there is room and above it when there is not. */
     .dock { position: absolute; left: ${MARGIN}px; bottom: ${MARGIN}px; max-width: calc(100% - ${MARGIN * 2}px); display: flex; flex-wrap: wrap-reverse; align-items: flex-start; gap: 8px; }
+    /* The round bubble over other apps starts in the lower left corner of the screen; the toolbar keeps out of its way. */
+    .dock.aside { left: auto; right: ${MARGIN}px; justify-content: flex-end; }
     .bar, .tray { pointer-events: auto; background: rgba(17, 19, 24, 0.92); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); color: #f2f3f5; }
     .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 5px; border-radius: 21px; opacity: 0.65; transition: opacity 120ms; }
     .bar:hover, .bar:focus-within, .bar.paused, .bar.busy { opacity: 1; }
@@ -178,7 +181,8 @@
   root.adoptedStyleSheets = [sheet];
 
   const countdownNumber = el('span');
-  const countdown = el('div', { class: 'countdown', hidden: '', role: 'status' }, [countdownNumber]);
+  // A click anywhere on the countdown starts the recording at once.
+  const countdown = el('div', { class: 'countdown', hidden: '', role: 'status', title: 'Start now' }, [countdownNumber, el('small', { text: 'Click to start now' })]);
 
   const ink = el('canvas', { class: 'ink', 'aria-hidden': 'true' });
   const rings = el('div', { 'aria-hidden': 'true' });
@@ -321,6 +325,7 @@
   }
   stopButton.addEventListener('click', () => control('stop'));
   pauseButton.addEventListener('click', () => control('toggle-pause'));
+  countdown.addEventListener('click', () => control('skip-countdown'));
 
   // ---------------------------------------------------------------- tools ---
 
@@ -373,8 +378,10 @@
     clearButton.disabled = pen.count === 0;
     unblurAll.disabled = blur.count === 0;
     pressOne(sizeChoices.buttons, prefs.size);
-    sizeChoices.group.hidden = !!session?.floating;
-    floatSize.hidden = !session?.floating;
+    // The browser's own floating window is resized by its edge; the round bubble over other apps takes the size here.
+    const inWindow = !!session?.floating && !session.desktop;
+    sizeChoices.group.hidden = inWindow;
+    floatSize.hidden = !inWindow;
     pressOne(shapeChoices.buttons, cameraPrefs.shape);
     pressOne(backgroundChoices.buttons, cameraPrefs.background);
     mirrorSwitch.setAttribute('aria-checked', String(cameraPrefs.mirror));
@@ -570,6 +577,7 @@
     }
 
     dock.hidden = !(live || status === 'finishing');
+    dock.classList.toggle('aside', !!session.desktop);
     bar.classList.toggle('paused', status === 'paused');
     timer.textContent = status === 'finishing' ? 'Saving…' : clock(elapsedMs());
     for (const button of bar.querySelectorAll('button')) button.disabled = !live;

@@ -10,10 +10,13 @@ export const DEFAULT_SETTINGS = {
   countdown: true,
   noiseSuppression: true, // the browser's own microphone clean-up
   echoCancellation: true,
-  // When recording a window or screen, show the camera and the controls in a
-  // window Chrome keeps above every other application.
+  // When the whole screen is shared, show the camera and the controls above
+  // every other app: in a round bubble that the server on this computer shows.
   floatOverApps: true,
-  serverUrl: '', // address of your Tapecast server; empty keeps recordings on this computer only
+  // Where that bubble cannot be shown, use a square window of the browser's
+  // own instead, which needs one more click.
+  floatWindow: false,
+  serverUrl: '', // address of your video server; empty keeps recordings on this computer only
   serverToken: '', // sign-in token the server issued to this browser
   serverUser: '',
 };
@@ -49,6 +52,11 @@ export const COUNTDOWN_MS = 3000;
  */
 export function canFloat() {
   return 'documentPictureInPicture' in globalThis;
+}
+
+/** True for a server on this computer, the only kind that can show the camera over other apps. */
+export function isLocalServer(url) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?\/?$/i.test(String(url || ''));
 }
 
 export function isActive(session) {

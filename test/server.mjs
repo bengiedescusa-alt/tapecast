@@ -314,7 +314,8 @@ const DATA = path.join(OUT, 'data');
 
 /** Starts a server on its own port and data folder; resolves once it is listening. */
 async function startServer(onPort, dataDir, extra = {}) {
-  const env = { ...process.env, PORT: String(onPort), DATA_DIR: dataDir, SETUP_CODE: 'test-setup', TAPECAST_NO_ENV_FILE: '1', ...extra };
+  // The camera bubble over other apps has a test of its own (test/desktop.mjs); here only who may use it is checked.
+  const env = { ...process.env, PORT: String(onPort), DATA_DIR: dataDir, SETUP_CODE: 'test-setup', TAPECAST_NO_ENV_FILE: '1', TAPECAST_DESKTOP_BUBBLE: '0', ...extra };
   if (!env.MODELS_DIR) env.MODELS_DIR = path.join(ROOT, 'server/data/models');
   delete env.PUBLIC_URL;
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(ROOT, 'server/server.mjs')], {
@@ -435,6 +436,93 @@ try {
   check('an invited person can join', joined.status === 201 && joined.body.user.role === 'member');
   check('an invite works only once', (await client().call('POST', '/api/join', { code, name: 'Third', password: 'third password' })).status === 403);
   check('members cannot invite', (await memberBrowser.call('POST', '/api/invites')).status === 403);
+
+  // ------------------------------------------- connecting the extension ---
+  console.log('\nConnecting the extension without typing');
+  {
+    const extensionId = 'abcdefghijklmnopabcdefghijklmnop';
+    const pair = (who, body) => who.call('POST', '/api/pair', body);
+    const exchange = async (secret, origin = `chrome-extension://${extensionId}`) => {
+      const response = await fetch(`${base}/api/pair/exchange`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ code: secret }) });
+      return { status: response.status, body: await response.json().catch(() => null) };
+    };
+    check('someone whose extension never signed in is told it is not connected', (await memberBrowser.call('GET', '/api/me')).body.extension.connected === false);
+    check(
+      'a connection code is only for someone signed in, on this server\'s own page',
+      (await pair(client(), { extension: extensionId })).status === 401 && (await pair(forged, { extension: extensionId })).status === 403 && (await pair(extension, { extension: extensionId })).status === 403,
+    );
+    check('a code names the extension it is for, by its id', (await pair(browser, { extension: 'not an id' })).status === 400);
+    const made = await pair(browser, { extension: extensionId });
+    const fromWebsite = await exchange(made.body.code, 'https://evil.example');
+    const afterThat = await exchange(made.body.code);
+    const otherOne = await exchange((await pair(browser, { extension: 'ponmlkjihgfedcbaponmlkjihgfedcba' })).body.code);
+    check(
+      'a code works only from the extension it was made for, and a wrong try uses it up',
+      made.status === 201 && made.body.code.length > 40 && made.body.expiresIn === 120 && fromWebsite.status === 403 && afterThat.status === 403 && otherOne.status === 403,
+      `${fromWebsite.status} ${afterThat.status} ${otherOne.status}`,
+    );
+    const fresh = await pair(browser, { extension: extensionId });
+    const traded = await exchange(fresh.body.code);
+    const twice = await exchange(fresh.body.code);
+    const paired = client({ token: traded.body?.token });
+    check(
+      'the extension trades the code for a token of its own, once',
+      traded.status === 200 && traded.body.user.name === 'Owner' && !traded.body.user.pass && twice.status === 403 && (await paired.call('GET', '/api/me')).body.user.name === 'Owner',
+    );
+    // Junk from any page, sent where a code goes, uses up the limit for wrong codes, but never a right one.
+    const junk = [];
+    for (let index = 0; index < 61; index += 1) {
+      junk.push((await fetch(`${base}/api/pair/exchange`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ code: `junk-${index}` }) })).status);
+    }
+    const afterJunk = await exchange((await pair(browser, { extension: extensionId })).body.code);
+    check('wrong codes are limited, and a right code still works after any number of them', junk.at(-1) === 429 && afterJunk.status === 200, `${junk.at(-1)}, then ${afterJunk.status}`);
+    check('the server then says the extension is connected, to that person only', (await browser.call('GET', '/api/me')).body.extension.connected === true && (await memberBrowser.call('GET', '/api/me')).body.extension.connected === false);
+    const connectPage = await fetch(`${base}/connect?ext=${extensionId}&state=x`);
+    check('the page that confirms the connection is served under the content policy', connectPage.ok && /script-src 'self'/.test(connectPage.headers.get('content-security-policy')) && (await connectPage.text()).includes('Connect this extension'));
+  }
+
+  // ---------------------------------------- the camera bubble: who may use it ---
+  console.log('\nThe camera bubble over other apps: who may use it');
+  {
+    const extensionOrigin = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+    const memberToken = (await client().call('POST', '/api/auth/login', { name: 'Member', password: 'member password', client: 'extension' })).body.token;
+    const bubble = async (method, { token, origin = extensionOrigin, headers = {} } = {}) => {
+      const response = await fetch(`${base}/api/bubble`, {
+        method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(origin ? { Origin: origin } : {}), 'Content-Type': 'application/json', ...headers }, body: method === 'POST' ? '{}' : undefined,
+      });
+      return { status: response.status, body: await response.json().catch(() => null) };
+    };
+    const ownerCheck = await bubble('GET', { token: login.body.token });
+    const ownerOpen = await bubble('POST', { token: login.body.token });
+    check(
+      'the owner\'s extension on this computer gets past every check (this test server has the bubble turned off, so it says so)',
+      ownerCheck.body.available === false && /turned off/.test(ownerCheck.body.reason) && ownerOpen.status === 409,
+      ownerCheck.body.reason,
+    );
+    const refused = {
+      'signed out': await bubble('POST'),
+      member: await bubble('POST', { token: memberToken }),
+      'a website': await bubble('POST', { token: login.body.token, origin: base }),
+      'an empty origin': await bubble('POST', { token: login.body.token, headers: { Origin: '' } }),
+      'a browser cookie': await bubble('POST', { origin: base, headers: { Cookie: browser.state.cookie } }),
+      'through a proxy': await bubble('POST', { token: login.body.token, headers: { 'X-Forwarded-For': '198.51.100.4' } }),
+    };
+    check(
+      'everyone else is refused before anything starts',
+      Object.values(refused).every((answer) => [401, 403].includes(answer.status)),
+      Object.entries(refused).map(([who, answer]) => `${who}: ${answer.status}`).join(', '),
+    );
+    const memberCheck = await bubble('GET', { token: memberToken });
+    check('a member is told only the owner may use it', memberCheck.body.available === false && /owns this server/.test(memberCheck.body.reason), memberCheck.body.reason);
+    const checks = [];
+    for (let index = 0; index < 305; index += 1) checks.push((await bubble('GET', { token: memberToken })).status);
+    const ownerAfter = await bubble('GET', { token: login.body.token });
+    check(
+      'asking whether it is there is rate limited for those refused, and never for the owner because of them',
+      checks.slice(0, 290).every((status) => status === 200) && checks.at(-1) === 429 && ownerAfter.status === 200 && ownerAfter.body.available === false,
+      `${checks.filter((status) => status === 429).length} refused; owner ${ownerAfter.status}`,
+    );
+  }
 
   // Every sign-in runs a deliberately slow password check. A flood of them under made-up names must not stall the server.
   {
@@ -1049,7 +1137,7 @@ try {
         : details.status === 200 && details.body.html.includes(`/embed/${share}"`) && details.body.title === undefined && details.body.author_name === undefined && details.body.thumbnail_url === undefined;
       check(
         `${mode}: the watch page, the embed page and the embed details give away no title, summary or thumbnail`,
-        !tells(html) && !tells(embedHtml) && html.includes('<title>Tapecast</title>') && !html.includes('oembed') && quiet && !tells(JSON.stringify(details.body)),
+        !tells(html) && !tells(embedHtml) && html.includes('<title>Video</title>') && !html.includes('oembed') && quiet && !tells(JSON.stringify(details.body)),
         JSON.stringify(details.body),
       );
     }
@@ -2575,7 +2663,7 @@ try {
       await locked.waitForSelector('#gate-password');
       check(
         'a video with a password shows a password form and nothing about the video',
-        (await locked.title()) === 'Tapecast' && !(await locked.isVisible('#watch')) && !tells(await locked.content()) && (await focusedId(locked)) === 'gate-password' && (await fits(locked)),
+        (await locked.title()) === 'Video' && !(await locked.isVisible('#watch')) && !tells(await locked.content()) && (await focusedId(locked)) === 'gate-password' && (await fits(locked)),
       );
       await locked.fill('#gate-password', 'not the password');
       await locked.keyboard.press('Enter');
@@ -2605,7 +2693,7 @@ try {
       await sharePatch({ password: 'changed in between' });
       check(
         'when the owner changes the password, a page that is open asks for it again',
-        (await until(() => locked.isVisible('#gate-password'), 25000)) && !(await locked.isVisible('#watch')) && (await locked.title()) === 'Tapecast' &&
+        (await until(() => locked.isVisible('#gate-password'), 25000)) && !(await locked.isVisible('#watch')) && (await locked.title()) === 'Video' &&
           (await locked.evaluate((key) => sessionStorage.getItem(key), `tapecast-grant:${share}`)) === null,
       );
 
@@ -2744,7 +2832,7 @@ try {
         await shut.frame.waitForSelector('.gate-card a');
         check(
           'a members-only video on another website cannot see the sign-in; the frame sends the visitor to the watch page and tells nothing',
-          (await gateOf(shut.frame)) === `Tapecast | Sign in to watch | Open on Tapecast | ${shareAddress} | _blank` && !tells(await shut.frame.content()) && shut.sent.withCookie === 0,
+          (await gateOf(shut.frame)) === `Video | Sign in to watch | Open the video page | ${shareAddress} | _blank` && !tells(await shut.frame.content()) && shut.sent.withCookie === 0,
           await gateOf(shut.frame),
         );
         const near = await onSite(sameSite, `/embed/${share}`, { cookie: teammate.state.cookie });
@@ -2775,7 +2863,7 @@ try {
         await off.frame.waitForSelector('.gate-card a');
         check(
           'with embedding off, the frame says so and offers the watch page',
-          (await gateOf(off.frame)) === `${shareTitle} | This video cannot be embedded | Open on Tapecast | ${shareAddress} | _blank`,
+          (await gateOf(off.frame)) === `${shareTitle} | This video cannot be embedded | Open the video page | ${shareAddress} | _blank`,
           await gateOf(off.frame),
         );
         await sharePatch({ allowEmbed: true });
@@ -2840,6 +2928,24 @@ try {
       const chipOf = (folder) => `#folder-${folder}`;
       const isModal = (tab, dialog) => tab.evaluate((name) => document.getElementById(name).matches(':modal'), dialog);
       const ownNow = (await libraryOf(browser)).length;
+      // Someone whose extension is not connected sees how to set it up, and can put that away for good in this browser.
+      const mateLibrary = await open(teammate.state.cookie, 390, '/');
+      await mateLibrary.waitForSelector('#start:not([hidden])');
+      const setUpSays = await mateLibrary.textContent('#start');
+      await mateLibrary.click('#start-close');
+      await mateLibrary.reload();
+      await mateLibrary.waitForSelector('#grid');
+      await sleep(800);
+      const ownerLibrary = await open(browser.state.cookie, 1280, '/');
+      await ownerLibrary.waitForSelector('#grid');
+      await sleep(800);
+      check(
+        'the library shows how to set up recording until the extension is connected; "Not now" puts it away in this browser',
+        /Set up recording/.test(setUpSays) && !/tapecast\/extension/.test(setUpSays) && !(await mateLibrary.isVisible('#start')) && !(await ownerLibrary.isVisible('#start')),
+        setUpSays,
+      );
+      await mateLibrary.context().close();
+      await ownerLibrary.context().close();
       const libTab = await open(browser.state.cookie, 1280, '/');
       libTab.on('dialog', (dialog) => questions.push(dialog.message()));
       await libTab.waitForSelector('.tile');
@@ -3413,7 +3519,10 @@ try {
     const refused = { renamed: await refusalOf(renamed), song: await refusalOf(song), tooLong: await refusalOf(tooLong), lying: await refusalOf(lying), broken: await refusalOf(broken) };
     check(
       'finishing an upload is answered at once; the file is checked in the queue, and the video says so meanwhile',
-      renamed.done.status === 202 && renamedChecking.status === 'processing' && ['waiting', 'running', 'failed'].includes(renamedChecking.steps.check?.state),
+      // The check can finish before the video is looked at; then it has already failed.
+      renamed.done.status === 202 &&
+        ((renamedChecking.status === 'processing' && ['waiting', 'running'].includes(renamedChecking.steps.check?.state)) ||
+          (renamedChecking.status === 'failed' && renamedChecking.steps.check?.state === 'failed')),
       JSON.stringify(renamedChecking.steps),
     );
     check(
@@ -3569,22 +3678,33 @@ try {
     const pageText = async (address) => (await fetch(base + address)).text();
     const startSpace = await spaceOf();
     check(
-      'a workspace starts as Tapecast, with the standard colour, no logo, and videos open to anyone with the link',
-      startSpace.name === 'Tapecast' && startSpace.accent === null && startSpace.logo === null && JSON.stringify(startSpace.defaults) === '{"visibility":"link","comments":"anyone","allowDownload":true,"allowEmbed":true}' &&
-        (await pageText('/assets/brand.css')).startsWith('/*') && (await pageText('/login')).includes('<title>Tapecast</title>'),
+      'a workspace starts with no name, the standard colour, no logo, and videos open to anyone with the link',
+      startSpace.name === '' && startSpace.accent === null && startSpace.logo === null && JSON.stringify(startSpace.defaults) === '{"visibility":"link","comments":"anyone","allowDownload":true,"allowEmbed":true}' &&
+        (await pageText('/assets/brand.css')).startsWith('/*') && (await pageText('/login')).includes('<title>Sign in</title>'),
       JSON.stringify(startSpace),
     );
+    {
+      // Without a name or logo of its own, no page a viewer sees carries a product name: the header has a plain mark, titles say what the page is.
+      const seenPages = await Promise.all(['/login', '/', `/v/${muteView.id}`, `/embed/${muteView.id}`, `/v/${second}`].map(pageText));
+      const plain = (await client().call('GET', `/api/oembed?url=${encodeURIComponent(`${base}/v/${muteView.id}`)}`)).body;
+      check(
+        'with no name or logo, pages show no product name: a plain mark in the header, the video title or "Video" as the title, and no provider in oEmbed',
+        seenPages.every((html) => !/Tapecast/.test(html)) && seenPages[0].includes('<a class="brand" href="/"><img src="/assets/icon.png" alt="Home" /></a>') &&
+          seenPages[3].includes('<span class="embed-brand"></span>') && seenPages[4].includes('<title>Video</title>') && plain.provider_name === undefined,
+        seenPages[0].match(/<a class="brand".*?<\/a>/)?.[0],
+      );
+    }
     check(
       'only the owner changes the workspace: members are refused, so are visitors and other websites',
       (await changeSpace({ name: 'Mine' }, teammate)).status === 403 && (await teammate.call('PUT', '/api/workspace/logo', fs.readFileSync(pictures.png), true)).status === 403 &&
         (await teammate.call('DELETE', '/api/workspace/logo')).status === 403 && (await changeSpace({ name: 'Mine' }, client())).status === 401 &&
-        (await changeSpace({ name: 'Mine' }, elsewhereAs(browser))).status === 403 && (await spaceOf(teammate)).name === 'Tapecast',
+        (await changeSpace({ name: 'Mine' }, elsewhereAs(browser))).status === 403 && (await spaceOf(teammate)).name === '',
     );
     check(
       'a colour must be a hex code, a name at most 40 characters, and new videos can start only open to the link or to members',
       (await changeSpace({ accent: 'red' })).status === 400 && (await changeSpace({ accent: 'url(x)' })).status === 400 && (await changeSpace({ name: 'x'.repeat(41) })).status === 400 &&
         (await changeSpace({ defaults: { visibility: 'password' } })).status === 400 && (await changeSpace({ defaults: { visibility: 'private' } })).status === 400 &&
-        (await changeSpace({ defaults: { comments: 'everyone' } })).status === 400 && (await changeSpace({ defaults: { allowDownload: 'yes' } })).status === 400 && (await spaceOf()).name === 'Tapecast',
+        (await changeSpace({ defaults: { comments: 'everyone' } })).status === 400 && (await changeSpace({ defaults: { allowDownload: 'yes' } })).status === 400 && (await spaceOf()).name === '',
     );
     const named = await changeSpace({ name: '  Acme <b>&</b>  Co  ', accent: '#FD0' });
     const brandCss = await pageText(named.body.stylesheet);
@@ -3602,7 +3722,7 @@ try {
     const loginPage = await fetch(`${base}/login`);
     check(
       'every page shows the name, safely written, in its header and title, and loads the colour from the server\'s stylesheet: the content policy is as strict as before',
-      loginHtml.includes('<title>Acme &lt;b&gt;&amp;&lt;/b&gt; Co</title>') && loginHtml.includes('<img src="/assets/icon.png" alt="" />Acme &lt;b&gt;&amp;&lt;/b&gt; Co</a>') &&
+      loginHtml.includes('<title>Sign in · Acme &lt;b&gt;&amp;&lt;/b&gt; Co</title>') && loginHtml.includes('<img src="/assets/icon.png" alt="" />Acme &lt;b&gt;&amp;&lt;/b&gt; Co</a>') &&
         /<link rel="stylesheet" href="\/assets\/brand\.css\?v=\d+" \/>/.test(loginHtml) && !/style=/.test(loginHtml) &&
         (await pageText('/settings')).includes('<title>Settings · Acme &lt;b&gt;&amp;&lt;/b&gt; Co</title>') &&
         (loginPage.headers.get('content-security-policy') || '').includes("style-src 'self';") && !(loginPage.headers.get('content-security-policy') || '').includes('unsafe-inline'),
@@ -3977,7 +4097,7 @@ try {
     }
 
     // Back to the standard workspace, for what follows.
-    await changeSpace({ name: 'Tapecast', accent: null, defaults: { visibility: 'link', comments: 'anyone', allowDownload: true, allowEmbed: true } });
+    await changeSpace({ name: '', accent: null, defaults: { visibility: 'link', comments: 'anyone', allowDownload: true, allowEmbed: true } });
     await browser.call('DELETE', '/api/workspace/logo');
   }
 
