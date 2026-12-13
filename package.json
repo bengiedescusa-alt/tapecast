@@ -1,0 +1,23 @@
+{
+  "name": "tapecast",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "description": "Screen and camera recorder extension with a self-hosted server: share links, MP4, transcripts, AI titles, summaries and chapters, all on your own computer.",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/server.mjs",
+    "models": "node --disable-warning=ExperimentalWarning server/download-models.mjs",
+    "test": "node --disable-warning=ExperimentalWarning test/server.mjs",
+    "test:extension": "node test/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "node-llama-cpp": "^3.22.4"
+  },
+  "optionalDependencies": {
+    "ffmpeg-static": "^5.3.0"
+  }
+}

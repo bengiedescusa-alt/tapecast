@@ -1,0 +1,87 @@
+/* Layout for the full-tab pages: setup and settings. */
+.page {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 48px 24px 64px;
+  display: grid;
+  gap: 24px;
+}
+
+.page h1 {
+  font-size: 26px;
+  letter-spacing: -0.01em;
+}
+
+.page .lead {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  display: grid;
+  gap: 12px;
+}
+
+.card h2 {
+  font-size: 16px;
+}
+
+.card p {
+  color: var(--muted);
+}
+
+.card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.state {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.state.ok {
+  color: var(--ok);
+}
+
+.state.bad {
+  color: var(--danger);
+}
+
+code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  font-size: 12.5px;
+}
+
+.shortcuts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  font-size: 13.5px;
+}
+
+.shortcuts dd {
+  margin: 0;
+  color: var(--muted);
+  text-align: right;
+}

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tapecast</title>
+    <link rel="stylesheet" href="../lib/ui.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="../icons/icon-48.png" alt="" />Tapecast</div>
+      <nav>
+        <a id="library" href="../viewer/viewer.html" target="_blank">Library</a>
+        <a id="options" href="../options/options.html" target="_blank">Settings</a>
+      </nav>
+    </header>
+
+    <p class="notice error" id="error" role="alert" hidden></p>
+
+    <form id="idle" hidden>
+      <fieldset class="segmented" id="mode">
+        <legend>What to record</legend>
+        <label><input type="radio" name="mode" value="screen+cam" /><span>Screen + camera</span></label>
+        <label><input type="radio" name="mode" value="screen" /><span>Screen only</span></label>
+        <label><input type="radio" name="mode" value="cam" /><span>Camera only</span></label>
+      </fieldset>
+
+      <fieldset class="segmented" id="source">
+        <legend>Screen source</legend>
+        <label><input type="radio" name="source" value="tab" /><span>This tab</span></label>
+        <label><input type="radio" name="source" value="desktop" /><span>Window or screen</span></label>
+      </fieldset>
+
+      <div class="pair" id="cam-field">
+        <label class="field">Camera<select id="cam"></select></label>
+        <label class="field">Camera background
+          <select id="background">
+            <option value="off">No blur</option>
+            <option value="light">Light blur</option>
+            <option value="strong">Strong blur</option>
+          </select>
+        </label>
+      </div>
+      <div class="pair">
+        <label class="field">Microphone<select id="mic"></select></label>
+        <label class="field">Video quality
+          <select id="quality">
+            <option value="720">720p</option>
+            <option value="1080">1080p</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="row">
+        <label class="check" id="audio-field"><input type="checkbox" id="capture-audio" /><span id="audio-label">Tab sound</span></label>
+        <label class="check"><input type="checkbox" id="countdown" />Countdown</label>
+        <button class="btn small" type="button" id="more" aria-label="Options for the camera bubble and microphone" title="Options for the camera bubble and microphone">Options</button>
+      </div>
+
+      <div class="row">
+        <label class="check" id="clicks-field"><input type="checkbox" id="click-highlight" />Highlight clicks</label>
+        <button class="btn small" type="button" id="notes">Speaker notes</button>
+      </div>
+      <p class="muted hint" id="tools-hint" hidden></p>
+
+      <div class="notice" id="setup" hidden>
+        <p id="setup-text"></p>
+        <button class="btn" type="button" id="open-setup">Open setup</button>
+      </div>
+      <p class="muted hint" id="hint" hidden></p>
+
+      <button class="btn primary block" type="submit" id="start">Start recording</button>
+      <p class="muted keys">Alt+Shift+P pause · Alt+Shift+S stop</p>
+    </form>
+
+    <section id="active" hidden>
+      <p class="status" id="status" role="status"></p>
+      <p class="timer" id="timer">0:00</p>
+      <div class="actions">
+        <button class="btn" type="button" id="pause">Pause</button>
+        <button class="btn primary" type="button" id="stop">Stop and save</button>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="notes-active">Speaker notes</button>
+        <button class="btn danger" type="button" id="cancel">Cancel and delete</button>
+      </div>
+      <button class="btn primary" type="button" id="float-active" hidden></button>
+      <p class="muted hint" id="float-active-hint" hidden></p>
+      <button class="btn" type="button" id="more-active">Camera and microphone options</button>
+    </section>
+
+    <form id="look" hidden>
+      <div class="look-head">
+        <button class="btn small" type="button" id="look-back">Back</button>
+        <h2>Camera and microphone</h2>
+      </div>
+
+      <fieldset class="segmented">
+        <legend>Camera background</legend>
+        <label><input type="radio" name="background" value="off" /><span>No blur</span></label>
+        <label><input type="radio" name="background" value="light" /><span>Light blur</span></label>
+        <label><input type="radio" name="background" value="strong" /><span>Strong blur</span></label>
+      </fieldset>
+      <p class="muted hint">The blur is worked out on this computer. Nothing is sent anywhere.</p>
+
+      <fieldset class="segmented" id="size-field">
+        <legend>Camera bubble size</legend>
+        <label><input type="radio" name="size" value="s" /><span>Small</span></label>
+        <label><input type="radio" name="size" value="m" /><span>Medium</span></label>
+        <label><input type="radio" name="size" value="l" /><span>Large</span></label>
+      </fieldset>
+      <p class="muted hint" id="size-hint" hidden>Drag the floating window’s edge to resize it.</p>
+
+      <fieldset class="segmented">
+        <legend>Camera bubble shape</legend>
+        <label><input type="radio" name="shape" value="circle" /><span>Circle</span></label>
+        <label><input type="radio" name="shape" value="rounded" /><span>Rounded</span></label>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" id="mirror" />Mirror my camera</label>
+      <p class="muted hint">A camera-only video is saved unmirrored either way.</p>
+
+      <label class="check" id="float-field"><input type="checkbox" id="float-over-apps" aria-describedby="float-hint" />Float the camera over other apps when sharing the whole screen</label>
+      <p class="muted hint" id="float-hint"></p>
+
+      <fieldset class="checks">
+        <legend>Microphone</legend>
+        <label class="check"><input type="checkbox" id="noise-suppression" />Reduce background noise</label>
+        <label class="check"><input type="checkbox" id="echo-cancellation" />Cancel echo</label>
+      </fieldset>
+      <p class="muted hint" id="mic-hint" hidden>Microphone changes apply to your next recording.</p>
+    </form>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

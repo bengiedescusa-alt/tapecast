@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Speaker notes – Tapecast</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../icons/icon-32.png" />
+    <link rel="stylesheet" href="../lib/ui.css" />
+    <link rel="stylesheet" href="notes.css" />
+  </head>
+  <body>
+    <header>
+      <h1 class="brand"><img src="../icons/icon-48.png" alt="" />Speaker notes</h1>
+      <div class="sizer" role="group" aria-label="Text size">
+        <button class="btn" type="button" id="smaller" aria-label="Smaller text">A−</button>
+        <output id="size" aria-live="polite"></output>
+        <button class="btn" type="button" id="larger" aria-label="Larger text">A+</button>
+      </div>
+    </header>
+
+    <p class="notice" id="where" role="status"></p>
+
+    <textarea id="text" aria-label="Your notes" placeholder="Write what you want to say." spellcheck="true"></textarea>
+
+    <footer>
+      <button class="btn" type="button" id="scroll" aria-pressed="false">Auto-scroll</button>
+      <label class="speed">Speed<input type="range" id="speed" min="1" max="10" step="1" /></label>
+      <span class="muted" id="saved" role="status"></span>
+    </footer>
+
+    <script type="module" src="notes.js"></script>
+  </body>
+</html>

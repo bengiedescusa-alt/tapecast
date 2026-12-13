@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings · __WORKSPACE__</title>
+    <link rel="icon" href="/assets/icon.png" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="stylesheet" href="__BRAND_CSS__" />
+    <meta name="application-name" content="__WORKSPACE__" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">__BRAND__</a>
+      <span class="spacer"></span>
+      <nav>
+        <span class="muted small" id="who"></span>
+        <a class="btn quiet small" href="/activity" id="activity-link" hidden>Activity<span class="count" id="activity-count" hidden></span></a>
+        <a class="btn quiet small" href="/">Your videos</a>
+        <button class="btn quiet small" id="signout" type="button">Sign out</button>
+      </nav>
+    </header>
+    <main class="page medium">
+      <h1>Settings</h1>
+
+      <section class="card">
+        <h2>Connect the extension</h2>
+        <p class="muted">In the Tapecast extension, open Settings, enter this address and sign in with your name and password. Recordings then upload here while you record.</p>
+        <div class="row">
+          <input type="text" id="address" readonly class="grow" aria-label="Server address" />
+          <button class="btn" type="button" id="copy-address">Copy</button>
+        </div>
+      </section>
+
+      <section class="card" id="sharing">
+        <h2>Share links</h2>
+        <p id="sharing-text"></p>
+      </section>
+
+      <section class="card">
+        <h2>Team library</h2>
+        <p class="muted">Everyone signed in to this server can find and watch the videos in the team library, under Team on the library page.</p>
+        <div>
+          <label class="check"><input type="checkbox" id="team-default" aria-describedby="team-default-hint" /><span>List my new videos in the team library</span></label>
+          <p class="hint small" id="team-default-hint">Videos you already have stay as they are. Each video has its own switch in its Share dialog.</p>
+        </div>
+        <span class="state" id="team-state" role="status"></span>
+      </section>
+
+      <form class="card" id="workspace" aria-labelledby="workspace-heading" hidden>
+        <h2 id="workspace-heading">Workspace</h2>
+        <p class="muted">How the pages of this server look to everyone, and what new videos start with.</p>
+        <label class="field">
+          Name
+          <input type="text" id="ws-name" maxlength="40" autocomplete="off" required />
+          <span class="hint">Shown at the top of every page, on the sign-in page and in page titles.</span>
+        </label>
+        <div class="field">
+          <span id="ws-logo-label">Logo</span>
+          <div class="logo-row">
+            <span class="logo-box" id="ws-logo-box"><img id="ws-logo" alt="The workspace logo" hidden /><span class="muted small" id="ws-logo-none">No logo. The name is shown instead.</span></span>
+            <button class="btn small" type="button" id="ws-logo-upload" aria-describedby="ws-logo-label ws-logo-hint">Upload a logo</button>
+            <button class="btn small" type="button" id="ws-logo-remove" hidden>Remove the logo</button>
+            <input class="offscreen" type="file" id="ws-logo-file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true" />
+          </div>
+          <span class="hint small" id="ws-logo-hint">PNG, JPEG or WebP, up to 1 MB. Pictures taller than 256 pixels are made smaller.</span>
+          <span class="state small" id="ws-logo-state" role="status"></span>
+        </div>
+        <div class="field">
+          <label for="ws-accent">Accent colour</label>
+          <div class="row">
+            <input type="color" id="ws-accent" aria-describedby="ws-accent-hint" />
+            <span class="btn primary small sample" id="ws-sample" aria-hidden="true">Sample button</span>
+            <button class="btn small" type="button" id="ws-accent-reset">Use the standard colour</button>
+          </div>
+          <span class="hint small" id="ws-accent-hint">Used for buttons, highlights and links. Text on it turns dark or white by itself, whichever is easier to read.</span>
+        </div>
+        <fieldset class="choices">
+          <legend>New videos start with</legend>
+          <label class="field small">
+            Who can watch
+            <select id="ws-visibility">
+              <option value="link">Anyone with the link</option>
+              <option value="members">People signed in to this server</option>
+            </select>
+          </label>
+          <label class="field small">
+            Comment and react
+            <select id="ws-comments">
+              <option value="anyone">Anyone who can watch</option>
+              <option value="members">Only people signed in to this server</option>
+              <option value="off">Nobody</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="ws-download" /><span>Viewers can download the video</span></label>
+          <label class="check"><input type="checkbox" id="ws-embed" /><span>Viewers can see it embedded on other websites</span></label>
+          <p class="hint small">For new recordings and uploads by everyone on this server. Videos that already exist keep their settings, and each video's Share dialog can change them.</p>
+        </fieldset>
+        <div class="row">
+          <button class="btn primary" type="submit">Save workspace</button>
+          <span class="state" id="ws-state" role="status"></span>
+        </div>
+      </form>
+
+      <section class="card" id="people" hidden>
+        <div class="row">
+          <h2 class="grow">People</h2>
+          <button class="btn" type="button" id="invite">Create invite link</button>
+        </div>
+        <div id="invite-box" hidden>
+          <p class="muted small">Send this link to one person. It works once and for seven days.</p>
+          <div class="row">
+            <input type="text" id="invite-link" readonly class="grow" aria-label="Invite link" />
+            <button class="btn" type="button" id="copy-invite">Copy</button>
+          </div>
+        </div>
+        <ul class="list" id="members"></ul>
+        <span class="state" id="people-state" role="status"></span>
+      </section>
+
+      <form class="card" id="password-form">
+        <h2>Change password</h2>
+        <label class="field">Current password<input type="password" id="current" autocomplete="current-password" required /></label>
+        <label class="field">
+          New password
+          <input type="password" id="next" autocomplete="new-password" required minlength="8" maxlength="200" />
+          <span class="hint">At least 8 characters. Other devices are signed out, including the extension.</span>
+        </label>
+        <div class="row">
+          <button class="btn" type="submit">Change password</button>
+          <span class="state" id="password-state" role="status"></span>
+        </div>
+      </form>
+
+      <section class="card" id="system" hidden>
+        <h2>This server</h2>
+        <dl class="facts" id="facts"></dl>
+      </section>
+    </main>
+    <script type="module" src="/assets/settings.js"></script>
+  </body>
+</html>

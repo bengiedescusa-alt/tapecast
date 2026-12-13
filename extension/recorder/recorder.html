@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tapecast recorder</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../icons/icon-32.png" />
+    <link rel="stylesheet" href="recorder.css" />
+  </head>
+  <body>
+    <main class="stage" id="stage" data-status="preparing">
+      <video id="preview" class="preview" autoplay muted playsinline hidden></video>
+      <div class="countdown" id="countdown" hidden></div>
+
+      <section class="card" id="card">
+        <div class="status-row">
+          <span class="dot" aria-hidden="true"></span>
+          <h1 id="status">Getting ready…</h1>
+        </div>
+        <p class="timer" id="timer" aria-live="off">0:00</p>
+        <p class="hint" id="hint">This tab does the recording. Keep it open until you stop.</p>
+        <div class="buttons" id="choose" hidden>
+          <button id="float-start" class="btn primary" type="button"></button>
+          <button id="plain-start" class="btn" type="button"></button>
+        </div>
+        <div class="buttons" id="controls">
+          <button id="pause" class="btn" type="button" disabled>Pause</button>
+          <button id="stop" class="btn primary" type="button" disabled>Stop and save</button>
+          <button id="restart" class="btn" type="button" disabled>Restart</button>
+          <button id="cancel" class="btn danger" type="button">Cancel</button>
+        </div>
+        <div class="buttons" id="float-row" hidden>
+          <button id="float" class="btn primary" type="button"></button>
+        </div>
+        <div class="look" id="look" hidden>
+          <label>Background
+            <select id="background">
+              <option value="off">No blur</option>
+              <option value="light">Light blur</option>
+              <option value="strong">Strong blur</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="mirror" />Mirror</label>
+        </div>
+        <p class="note" id="note" hidden></p>
+      </section>
+    </main>
+    <script type="module" src="recorder.js"></script>
+  </body>
+</html>

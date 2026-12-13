@@ -1,0 +1,170 @@
+/* The floating window (recorder/float.js): the camera bubble and the recording
+   controls, in the look of the page toolbar (content/overlay.js). Chrome draws
+   the window's frame and keeps it square, so the bubble sits on a dark panel. */
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #111318;
+  color: #f2f3f5;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.float {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The bubble takes the largest square that fits, also after the user resizes the window. */
+.camera {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 10px 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.bubble {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #1b1e26;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+.rounded .bubble {
+  border-radius: 16%;
+}
+
+.bubble iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.bubble p {
+  margin: 0;
+  padding: 18%;
+  text-align: center;
+  color: #a3a8b4;
+  font: 500 12px/1.35 system-ui, sans-serif;
+}
+
+/* Where the camera went when it cannot be in the video from here. */
+.camera .away {
+  margin: 0;
+  max-width: 240px;
+  text-align: center;
+  color: #c9cdd6;
+  font: 500 13px/1.45 system-ui, sans-serif;
+}
+
+.bar {
+  flex: none;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.controls,
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ask {
+  gap: 6px;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+button:focus-visible {
+  outline: 2px solid #ff6542;
+  outline-offset: 1px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  flex: none;
+}
+
+.stop {
+  padding-right: 12px;
+}
+
+.stop svg {
+  fill: #ff6542;
+}
+
+.sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.ask button {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 12.5px;
+}
+
+.ask button.strong {
+  border-color: #ff6542;
+  background: #ff6542;
+  color: #1a0d08;
+}
+
+.ask button.strong:hover {
+  background: #ff7a5c;
+}

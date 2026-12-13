@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tapecast test page</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; background: #f4f1ea; color: #1c1c1c; }
+      main { position: relative; max-width: 720px; margin: 0 auto; padding: 48px 24px; }
+      /* The badge is placed against the page column, not its own card, so a
+         filter on the card would move it. The blur tool must notice that. */
+      .badge { position: absolute; top: 56px; right: 24px; padding: 2px 10px; border-radius: 999px; background: #1c1c1c; color: #fff; font-size: 13px; }
+      canvas { width: 100%; height: 280px; border-radius: 12px; background: #1c1c1c; display: block; }
+      /* A figure in large type beside the column, the kind of thing people blur. */
+      .figure { position: absolute; top: 300px; left: calc(100% - 20px); margin: 0; font-size: 64px; font-weight: 700; line-height: 1; white-space: nowrap; }
+      @media (max-width: 1200px) { .figure { display: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Quarterly numbers</h1>
+      <p>A moving chart so the recording has something to show.</p>
+      <canvas id="chart" width="720" height="280"></canvas>
+      <p id="clock"></p>
+      <p>Customer: <span id="secret">ada.lovelace@example.com</span></p>
+      <p><button id="details" type="button">Show details</button> <span id="presses">0</span> presses</p>
+      <div id="card">Revenue card <span class="badge">New</span></div>
+      <p class="figure" id="figure">$84,500</p>
+    </main>
+    <script>
+      const canvas = document.getElementById('chart');
+      const g = canvas.getContext('2d');
+      function draw(t) {
+        g.fillStyle = '#1c1c1c';
+        g.fillRect(0, 0, 720, 280);
+        g.strokeStyle = '#ff6542';
+        g.lineWidth = 4;
+        g.beginPath();
+        for (let x = 0; x <= 720; x += 6) {
+          const y = 140 + Math.sin(x / 50 + t / 400) * 80 * Math.cos(t / 1700);
+          x ? g.lineTo(x, y) : g.moveTo(x, y);
+        }
+        g.stroke();
+        document.getElementById('clock').textContent = new Date().toISOString();
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+      document.getElementById('details').addEventListener('click', () => {
+        const presses = document.getElementById('presses');
+        presses.textContent = String(Number(presses.textContent) + 1);
+      });
+    </script>
+  </body>
+</html>

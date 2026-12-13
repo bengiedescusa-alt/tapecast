@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__TITLE__</title>
+    __HEAD__
+    <link rel="icon" href="/assets/icon.png" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="stylesheet" href="__BRAND_CSS__" />
+    <meta name="application-name" content="__WORKSPACE__" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">__BRAND__</a>
+      <span class="spacer"></span>
+      <nav>
+        <a class="btn quiet small" href="/activity" id="activity-link" hidden>Activity<span class="count" id="activity-count" hidden></span></a>
+        <a class="btn quiet small" href="/" id="library-link" hidden>Your videos</a>
+      </nav>
+    </header>
+    <main class="page narrow" id="gate" hidden></main>
+    <div class="watch" id="watch" hidden>
+      <div class="stage">
+        <div class="player">
+          <video id="video" controls playsinline preload="metadata"></video>
+          <p class="player-note" id="player-note" hidden></p>
+          <div class="floaters" id="floaters" aria-hidden="true"></div>
+          <div class="ended" id="ended" hidden>
+            <a class="btn primary" id="cta-ended" target="_blank" rel="noopener noreferrer"></a>
+            <button class="btn" id="replay" type="button">Watch again</button>
+          </div>
+        </div>
+        <div class="engage" id="engage" hidden>
+          <div class="strip" id="strip" role="group" aria-label="Comments and reactions along the video">
+            <div class="strip-row" id="strip-reactions"></div>
+            <div class="strip-row" id="strip-comments"></div>
+            <div class="strip-track" id="strip-track"><i id="strip-played"></i></div>
+            <p class="strip-hint muted small" id="strip-hint">Reactions and comments show up here, at the moment they were made.</p>
+          </div>
+          <div class="row">
+            <div class="reactions" id="reactions" role="group" aria-label="React to this moment"></div>
+            <span class="state small grow" id="react-state" role="status"></span>
+          </div>
+        </div>
+        <div class="banner" id="status" role="status" hidden></div>
+        <div class="title-row">
+          <h1 id="title"></h1>
+          <a class="btn primary" id="cta" target="_blank" rel="noopener noreferrer" hidden></a>
+        </div>
+        <div class="row">
+          <span class="meta grow" id="meta"></span>
+          <label class="small muted" for="speed">Speed</label>
+          <select id="speed" class="speed" aria-label="Playback speed"></select>
+          <button class="btn small" id="rename" type="button" hidden>Rename</button>
+          <a class="btn small" id="download" href="#" hidden>Download</a>
+          <button class="btn primary small" id="share" type="button" aria-haspopup="dialog">Share</button>
+        </div>
+        <section class="card" id="summary-card" hidden>
+          <h2>Summary</h2>
+          <p class="summary" id="summary"></p>
+        </section>
+      </div>
+      <aside class="side" id="side" hidden>
+        <div class="card">
+          <div class="tabs" role="tablist" aria-label="About this video">
+            <button type="button" role="tab" id="tab-transcript" aria-controls="panel" aria-selected="true">Transcript</button>
+            <button type="button" role="tab" id="tab-chapters" aria-controls="panel" aria-selected="false">Chapters</button>
+            <button type="button" role="tab" id="tab-comments" aria-controls="comments-panel" aria-selected="false">Comments</button>
+            <button type="button" role="tab" id="tab-documents" aria-controls="documents-panel" aria-selected="false">Documents</button>
+            <button type="button" role="tab" id="tab-insights" aria-controls="insights-panel" aria-selected="false">Insights</button>
+          </div>
+          <input type="search" id="find" placeholder="Search the transcript" aria-label="Search the transcript" />
+          <div class="files small" id="transcript-files" hidden>
+            <span class="muted">Download the transcript</span>
+            <a class="btn quiet small" id="transcript-text" href="#">Text</a>
+            <a class="btn quiet small" id="transcript-srt" href="#">Subtitles (.srt)</a>
+          </div>
+          <div class="fixing small" id="fixing" hidden>
+            <button class="btn small" id="fix-toggle" type="button" aria-pressed="false">Fix wording</button>
+            <span class="muted" id="fix-hint"></span>
+          </div>
+        </div>
+        <div class="card panel" id="panel" role="tabpanel"></div>
+        <div class="card panel talk" id="comments-panel" role="tabpanel" aria-labelledby="tab-comments" hidden>
+          <div class="threads" id="comments-list"></div>
+          <p class="none" id="comments-note" hidden></p>
+          <form class="composer" id="composer" hidden>
+            <div class="replying small" id="replying" hidden>
+              <span class="grow" id="replying-text"></span>
+              <button class="btn quiet small" type="button" id="reply-cancel">Cancel reply</button>
+            </div>
+            <label class="field small" id="guest-name-row" hidden>
+              Your name
+              <input type="text" id="guest-name" maxlength="40" autocomplete="name" />
+            </label>
+            <label class="field small">
+              <span id="comment-label">Add a comment</span>
+              <textarea id="comment-text" maxlength="2000" rows="2"></textarea>
+            </label>
+            <div class="row">
+              <label class="check small grow"><input type="checkbox" id="comment-timed" checked /><span id="comment-timed-text">At 0:00</span></label>
+              <button class="btn primary small" type="submit" id="comment-post">Comment</button>
+            </div>
+            <span class="state small" id="comment-state" role="status"></span>
+          </form>
+        </div>
+        <div class="card panel docs" id="documents-panel" role="tabpanel" aria-labelledby="tab-documents" hidden>
+          <div class="folders" id="doc-kinds" role="group" aria-label="Kind of document"></div>
+          <div class="doc-body" id="doc-body"></div>
+        </div>
+        <div class="card panel insights" id="insights-panel" role="tabpanel" aria-labelledby="tab-insights" hidden></div>
+      </aside>
+      <section class="card below" id="owner-card" hidden>
+        <div class="row">
+          <h2 class="grow">Edit</h2>
+          <span class="state" id="edit-state" role="status"></span>
+        </div>
+        <div id="edited" hidden>
+          <div class="row">
+            <p class="grow" id="edited-text"></p>
+            <button class="btn" id="rework" type="button">Change these edits</button>
+            <button class="btn" id="restore" type="button">Restore the full recording</button>
+          </div>
+        </div>
+        <form class="editor" id="editor">
+          <div class="cut-map">
+            <div class="cut-strip" id="cut-strip" role="img"><i class="cut-now" id="cut-now"></i></div>
+            <p class="cut-key small muted" aria-hidden="true">
+              <span><i class="key section"></i>Cut by you</span>
+              <span><i class="key trim"></i>Trimmed off</span>
+              <span><i class="key pause"></i>Long pause</span>
+              <span><i class="key filler"></i>Filler word</span>
+            </p>
+          </div>
+          <div class="times">
+            <label class="field">
+              Start at
+              <span class="with-btn">
+                <input type="text" id="trim-start" inputmode="numeric" placeholder="0:00" autocomplete="off" />
+                <button class="btn small" type="button" id="start-now">Use player time</button>
+              </span>
+            </label>
+            <label class="field">
+              End at
+              <span class="with-btn">
+                <input type="text" id="trim-end" inputmode="numeric" autocomplete="off" />
+                <button class="btn small" type="button" id="end-now">Use player time</button>
+              </span>
+            </label>
+          </div>
+          <fieldset class="choices cuts">
+            <legend>Cut a section</legend>
+            <p class="muted small">Takes a stretch out of the middle of the video. Add as many as you need.</p>
+            <div class="times">
+              <label class="field">
+                From
+                <span class="with-btn">
+                  <input type="text" id="cut-from" inputmode="numeric" placeholder="0:00" autocomplete="off" />
+                  <button class="btn small" type="button" id="cut-from-now">Use player time</button>
+                </span>
+              </label>
+              <label class="field">
+                To
+                <span class="with-btn">
+                  <input type="text" id="cut-to" inputmode="numeric" placeholder="0:00" autocomplete="off" />
+                  <button class="btn small" type="button" id="cut-to-now">Use player time</button>
+                </span>
+              </label>
+            </div>
+            <div class="row">
+              <button class="btn small" type="button" id="cut-add">Add this cut</button>
+              <span class="state small" id="cut-state" role="status"></span>
+            </div>
+            <ul class="list cut-list" id="cut-list" aria-label="Sections that will be cut out"></ul>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="cut-silences" /><span id="cut-silences-text">Shorten long pauses</span></label>
+          <label class="check"><input type="checkbox" id="cut-fillers" /><span id="cut-fillers-text">Remove filler words</span></label>
+          <div class="row">
+            <button class="btn primary" type="submit" id="apply">Apply edits</button>
+            <span class="muted small" id="preview"></span>
+          </div>
+        </form>
+        <div class="thumb-edit" id="thumb-edit">
+          <img id="thumb-now" alt="The thumbnail of this video" />
+          <div class="thumb-tools">
+            <h3>Thumbnail</h3>
+            <p class="muted small" id="thumb-text"></p>
+            <div class="row">
+              <button class="btn small" id="thumb-frame" type="button">Use the frame showing now</button>
+              <button class="btn small" id="thumb-upload" type="button">Upload a picture</button>
+              <button class="btn small" id="thumb-auto" type="button" hidden>Back to the automatic one</button>
+              <input class="offscreen" type="file" id="thumb-file" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-hidden="true" />
+            </div>
+            <span class="state small" id="thumb-state" role="status"></span>
+          </div>
+        </div>
+        <div class="row" id="language-row" hidden>
+          <label class="small muted" for="language">Spoken language</label>
+          <select id="language" class="compact" aria-describedby="language-hint"></select>
+        </div>
+        <div class="row">
+          <button class="btn small" id="regenerate" type="button">Redo transcript and summary</button>
+          <span class="grow"></span>
+          <button class="btn small danger" id="delete" type="button">Delete video</button>
+        </div>
+        <p class="muted small" id="language-hint" hidden>The transcript, summary, chapters and documents are written in the spoken language.</p>
+        <p class="muted small" id="redo-hint" hidden>Redoing the transcript keeps your corrections where it hears the same words at the same moments, and drops the others.</p>
+      </section>
+    </div>
+    <dialog class="dialog" id="share-dialog" aria-labelledby="share-heading">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="share-heading">Share this video</h2>
+          <button class="btn quiet small" id="share-close" type="button">Close</button>
+        </div>
+        <section class="part">
+          <label class="field small" for="share-link">Link</label>
+          <div class="with-btn">
+            <input type="text" id="share-link" readonly />
+            <button class="btn primary small" id="share-copy" type="button" autofocus>Copy link</button>
+          </div>
+          <label class="check small" id="share-at-row"><input type="checkbox" id="share-at" /><span id="share-at-text">Start at 0:00</span></label>
+          <span class="state small" id="share-copy-state" role="status"></span>
+        </section>
+        <div class="parts" id="share-owner" hidden>
+          <form class="part" id="share-access">
+            <fieldset class="choices">
+              <legend>Who can watch</legend>
+              <label class="check"><input type="radio" name="visibility" value="link" /><span>Anyone with the link</span></label>
+              <label class="check"><input type="radio" name="visibility" value="members" /><span>People signed in to this server</span></label>
+              <label class="check"><input type="radio" name="visibility" value="password" /><span>Anyone with the link and a password</span></label>
+              <label class="check"><input type="radio" name="visibility" value="private" /><span>Only me</span></label>
+            </fieldset>
+            <div class="field small" id="share-password-row" hidden>
+              <label for="share-password">Password</label>
+              <div class="with-btn">
+                <input type="password" id="share-password" autocomplete="new-password" maxlength="200" aria-describedby="share-password-hint" />
+                <button class="btn small" id="share-password-show" type="button" aria-pressed="false">Show</button>
+              </div>
+              <p class="hint" id="share-password-hint"></p>
+            </div>
+            <div>
+              <label class="check"><input type="checkbox" id="share-team" aria-describedby="share-team-hint" /><span>Show in team library</span></label>
+              <p class="hint small" id="share-team-hint"></p>
+            </div>
+            <p class="muted small">Saving a change here asks everyone who is watching to get in again.</p>
+            <div class="row">
+              <button class="btn primary small" type="submit" id="share-access-save">Save who can watch</button>
+              <span class="state small" id="share-access-state" role="status"></span>
+            </div>
+          </form>
+          <section class="part">
+            <h3>Viewers can</h3>
+            <label class="check"><input type="checkbox" id="share-download" /><span>Download the video</span></label>
+            <label class="check"><input type="checkbox" id="share-embed" /><span>See it embedded on other websites</span></label>
+            <label class="field small">
+              Comment and react
+              <select id="comments-setting">
+                <option value="anyone">Anyone who can watch</option>
+                <option value="members">Only people signed in to this server</option>
+                <option value="off">Nobody</option>
+              </select>
+            </label>
+            <span class="state small" id="share-switch-state" role="status"></span>
+          </section>
+          <section class="part" id="share-embed-part">
+            <h3>Embed</h3>
+            <p class="muted small" id="share-embed-note"></p>
+            <label class="field small">
+              Size
+              <select id="share-embed-size"></select>
+            </label>
+            <label class="field small">
+              Code to paste into a web page
+              <textarea id="share-embed-code" readonly rows="4" spellcheck="false"></textarea>
+            </label>
+            <div class="row">
+              <button class="btn small" id="share-embed-copy" type="button">Copy embed code</button>
+              <span class="state small" id="share-embed-state" role="status"></span>
+            </div>
+          </section>
+          <form class="part" id="share-cta">
+            <h3>Button</h3>
+            <p class="muted small">A button next to the title, and again when the video ends. It opens the address in a new tab.</p>
+            <label class="field small">
+              Label
+              <input type="text" id="share-cta-label" maxlength="40" placeholder="Book a call" autocomplete="off" />
+            </label>
+            <label class="field small">
+              Address
+              <input type="url" id="share-cta-url" maxlength="2000" placeholder="https://" autocomplete="off" />
+            </label>
+            <div class="row">
+              <button class="btn primary small" type="submit">Save button</button>
+              <button class="btn small" type="button" id="share-cta-remove" hidden>Remove button</button>
+              <span class="state small" id="share-cta-state" role="status"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </dialog>
+    <script type="module" src="/assets/watch.js"></script>
+  </body>
+</html>

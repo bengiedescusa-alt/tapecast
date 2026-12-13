@@ -1,0 +1,5 @@
+node_modules/
+server/data/
+test/out/
+*.zip
+.env

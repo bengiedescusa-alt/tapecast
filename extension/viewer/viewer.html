@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tapecast library</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="../icons/icon-32.png" />
+    <link rel="stylesheet" href="../lib/ui.css" />
+    <link rel="stylesheet" href="viewer.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand"><img src="../icons/icon-48.png" alt="" />Tapecast</div>
+      <h2>Recordings</h2>
+      <ul id="list"></ul>
+      <p class="muted" id="list-empty" hidden>No recordings yet.</p>
+      <a class="muted settings" href="../options/options.html">Settings</a>
+    </aside>
+
+    <main>
+      <section id="empty" hidden>
+        <h1>Nothing recorded yet</h1>
+        <p class="muted">Click the Tapecast button in the toolbar on the page you want to show.</p>
+      </section>
+
+      <section id="detail" hidden>
+        <video id="video" controls playsinline></video>
+        <input id="title" type="text" aria-label="Title" maxlength="140" />
+        <p class="muted" id="meta"></p>
+        <p class="notice" id="notice" hidden></p>
+
+        <div class="share" id="share" hidden>
+          <input id="link" type="text" readonly aria-label="Share link" />
+          <button class="btn primary" type="button" id="copy">Copy link</button>
+          <a class="btn" id="open" target="_blank" rel="noopener">Open page</a>
+        </div>
+
+        <div class="actions">
+          <a class="btn" id="download" download>Download</a>
+          <button class="btn" type="button" id="upload" hidden>Upload and get link</button>
+          <button class="btn danger" type="button" id="delete">Delete</button>
+          <span class="muted" id="progress" role="status"></span>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="viewer.js"></script>
+  </body>
+</html>

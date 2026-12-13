@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__WORKSPACE__</title>
+    <link rel="icon" href="/assets/icon.png" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="stylesheet" href="__BRAND_CSS__" />
+    <meta name="application-name" content="__WORKSPACE__" />
+  </head>
+  <body>
+    <main class="page narrow">
+      <a class="brand" href="/">__BRAND__</a>
+      <form class="card" id="form" hidden>
+        <div>
+          <h1 id="heading"></h1>
+          <p class="muted" id="lead"></p>
+        </div>
+        <label class="field">Name<input type="text" id="name" autocomplete="username" required maxlength="32" /></label>
+        <label class="field">
+          Password
+          <input type="password" id="password" required minlength="8" maxlength="200" />
+          <span class="hint" id="password-hint" hidden>At least 8 characters.</span>
+        </label>
+        <div class="row">
+          <button class="btn primary" type="submit" id="submit"></button>
+          <span class="state" id="result" role="status"></span>
+        </div>
+      </form>
+      <section class="card" id="notice" hidden>
+        <h1 id="notice-heading"></h1>
+        <p class="muted" id="notice-text"></p>
+      </section>
+    </main>
+    <script type="module" src="/assets/auth.js"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__TITLE__</title>
+    <link rel="icon" href="/assets/icon.png" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="stylesheet" href="__BRAND_CSS__" />
+    <meta name="application-name" content="__WORKSPACE__" />
+  </head>
+  <body class="embed">
+    <div class="player" id="player" hidden>
+      <video id="video" controls playsinline preload="metadata"></video>
+      <div class="embed-top" id="top">
+        <span class="embed-brand">__BRAND_SMALL__</span>
+        <a class="embed-title" id="title" target="_blank" rel="noopener"></a>
+        <select class="embed-chapters" id="chapters" aria-label="Go to a chapter" hidden></select>
+      </div>
+      <div class="ended" id="ended" hidden>
+        <a class="btn primary" id="cta-ended" target="_blank" rel="noopener noreferrer"></a>
+        <button class="btn" id="replay" type="button">Watch again</button>
+      </div>
+    </div>
+    <main class="embed-gate" id="gate" hidden></main>
+    <script type="module" src="/assets/embed.js"></script>
+  </body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library · __WORKSPACE__</title>
+    <link rel="icon" href="/assets/icon.png" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="stylesheet" href="__BRAND_CSS__" />
+    <meta name="application-name" content="__WORKSPACE__" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">__BRAND__</a>
+      <span class="spacer"></span>
+      <nav>
+        <span class="muted small" id="who"></span>
+        <a class="btn quiet small" href="/activity" id="activity-link" hidden>Activity<span class="count" id="activity-count" hidden></span></a>
+        <a class="btn quiet small" href="/settings">Settings</a>
+        <button class="btn quiet small" id="signout" type="button">Sign out</button>
+      </nav>
+    </header>
+    <main class="page">
+      <div class="row">
+        <h1 class="grow" id="heading">Your videos</h1>
+        <div class="tabs switch" role="tablist" aria-label="Which videos to show">
+          <button type="button" role="tab" id="tab-mine" aria-controls="grid" aria-selected="true">My videos</button>
+          <button type="button" role="tab" id="tab-team" aria-controls="grid" aria-selected="false" tabindex="-1">Team</button>
+        </div>
+        <button class="btn primary" type="button" id="upload" aria-describedby="upload-hint">Upload a video</button>
+        <input class="offscreen" type="file" id="upload-file" multiple accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.m4v,.mov,.webm,.mkv" tabindex="-1" aria-hidden="true" />
+      </div>
+      <p class="hint small" id="upload-hint" hidden>MP4, MOV, WebM or MKV files. You can also drop files onto this page.</p>
+      <section class="card upload" id="upload-box" aria-labelledby="upload-name" hidden>
+        <div class="row">
+          <h2 class="grow" id="upload-name"></h2>
+          <button class="btn small" type="button" id="upload-cancel">Cancel upload</button>
+          <button class="btn quiet small" type="button" id="upload-close" hidden>Close</button>
+        </div>
+        <progress id="upload-progress" max="1" value="0" aria-labelledby="upload-name"></progress>
+        <p class="state" id="upload-state" role="status"></p>
+      </section>
+      <div class="tools">
+        <div class="row">
+          <input type="search" id="search" placeholder="Search titles and transcripts" aria-label="Search titles and transcripts" class="grow" />
+          <span class="sorting">
+            <label class="small muted" for="sort">Sort by</label>
+            <select id="sort" class="compact">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="views" id="sort-views">Most viewed</option>
+              <option value="title">Title</option>
+            </select>
+          </span>
+        </div>
+        <div class="folders" id="folders" role="group" aria-label="Folders"></div>
+        <div class="bulk" id="bulk" hidden>
+          <label class="check"><input type="checkbox" id="select-all" /><span>Select all</span></label>
+          <span class="muted small" id="picked-count" role="status"></span>
+          <div class="row" id="bulk-actions" role="group" aria-label="Do with the selected videos" hidden>
+            <label class="small muted" for="move-to">Move to</label>
+            <select id="move-to" class="compact"></select>
+            <button class="btn small" id="move" type="button">Move</button>
+            <button class="btn small" id="combine" type="button" aria-haspopup="dialog">Combine</button>
+            <button class="btn small danger" id="delete-selected" type="button">Delete</button>
+          </div>
+        </div>
+        <p class="state" id="library-state" role="status"></p>
+      </div>
+      <div class="grid" id="grid" role="tabpanel" aria-labelledby="tab-mine"></div>
+      <section class="card empty" id="empty" hidden>
+        <h2 id="empty-heading"></h2>
+        <p class="muted" id="empty-text"></p>
+        <a class="btn" href="/settings" id="empty-action">Connect the extension</a>
+        <button class="btn" type="button" id="empty-search-all" hidden>Search all videos</button>
+      </section>
+    </main>
+    <div class="drop" id="drop" hidden><p>Drop video files to upload them</p></div>
+    <dialog class="dialog" id="folder-dialog" aria-labelledby="folder-heading">
+      <form class="dialog-body" id="folder-form">
+        <div class="dialog-head">
+          <h2 id="folder-heading">New folder</h2>
+          <button class="btn quiet small" id="folder-close" type="button">Close</button>
+        </div>
+        <label class="field">
+          Name
+          <input type="text" id="folder-name" maxlength="60" required autocomplete="off" />
+        </label>
+        <div class="row">
+          <button class="btn primary" type="submit" id="folder-save">Create folder</button>
+          <span class="state small" id="folder-state" role="status"></span>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="dialog" id="combine-dialog" aria-labelledby="combine-heading">
+      <form class="dialog-body" id="combine-form">
+        <div class="dialog-head">
+          <h2 id="combine-heading">Combine videos</h2>
+          <button class="btn quiet small" id="combine-close" type="button">Close</button>
+        </div>
+        <p class="muted small">These are joined into one new video, in this order. The videos themselves stay as they are. The new one is shared no more widely than the most private of them; its Share dialog can change that.</p>
+        <ol class="clips" id="combine-list"></ol>
+        <p class="small" id="combine-total" role="status"></p>
+        <label class="field">
+          Title of the new video
+          <input type="text" id="combine-title" maxlength="140" autocomplete="off" placeholder="Combined video" aria-describedby="combine-title-hint" />
+          <span class="hint" id="combine-title-hint">Leave it empty to have one written from what is said, where transcripts are on.</span>
+        </label>
+        <div class="row">
+          <button class="btn primary" type="submit" id="combine-start">Combine</button>
+          <span class="state small" id="combine-state" role="status"></span>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/assets/library.js"></script>
+  </body>
+</html>
