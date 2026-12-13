@@ -20,6 +20,11 @@ server works, its API and a feature comparison with Loom are in
 You need [Node.js](https://nodejs.org) 22.13 or newer, `ffmpeg` on your PATH
 (recommended; a bundled copy is used otherwise) and Chrome 116 or newer.
 
+**Easiest:** follow `START HERE.txt`. Double-click **Start Tapecast.command**
+(Mac) or **Start Tapecast (Windows).bat**; it checks Node.js, installs what is
+needed the first time, starts the server and opens the setup page. Then do
+steps 2 and 3 below.
+
 **1. Start the server** (in the project folder):
 
 ```bash
@@ -456,6 +461,7 @@ extension/                       the Chrome extension (no build step)
   lib/background-blur.js         camera background blur
   lib/                           WebM header fix, IndexedDB storage, uploader
   vendor/mediapipe/              third-party blur engine and model
+launch.mjs                       what the Start Tapecast files run
 server/
   server.mjs                     routes
   lib/                           accounts, database, jobs, ffmpeg, edits,
